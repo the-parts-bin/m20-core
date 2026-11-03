@@ -31,3 +31,7 @@ tools/mkdisk/build/
 
 # Vendor documents (Gowin's datasheets): kept locally, not redistributed
 docs/*.pdf
+
+# The FPU checks' builds
+sim/fw_fpu*/firmware.*
+sim/fw_fpu*/fw_image.hex

@@ -14,6 +14,15 @@ int disk_from_flash(void) {
     return from_flash;
 }
 
+// Drive 0 from the flash's disk image from now on, card or not (for a
+// card without the program's files); 0 if there's no image. Unmount first.
+int disk_use_flash(void) {
+    if (!flashdisk_probe()) return 0;
+    from_flash = 1;
+    status = STA_PROTECT;
+    return 1;
+}
+
 DSTATUS disk_status(BYTE pdrv) {
     return pdrv ? STA_NOINIT : status;
 }

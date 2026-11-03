@@ -65,6 +65,16 @@ static int mount(void) {
 // listings, f_stat): the same mount.
 int m9b_fs_mount(void) { return mount(); }
 
+// The disk image in the flash instead of the SD card (firmware/diskio.c),
+// before any file is open: 0 if there's no image.
+extern int disk_use_flash(void);
+int m9b_fs_use_flash(void) {
+    if (mounted) f_mount(NULL, "", 0);
+    mounted = 0;
+    if (!disk_use_flash()) return 0;
+    return mount() == 0;
+}
+
 static int fr_errno(FRESULT fr) {
     switch (fr) {
     case FR_NO_FILE: case FR_NO_PATH: return ENOENT;

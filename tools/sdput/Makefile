@@ -6,7 +6,7 @@ FW     := ../../firmware
 CFLAGS := -march=rv32im_zba_zicbop_zicsr_zicbom -mabi=ilp32 -Os -ffreestanding -nostdlib -Wall -Wextra \
           -Wno-unused-parameter -Wno-sign-compare -DFF_FS_READONLY=0 -DFF_USE_CHMOD=1 -I$(FW) -I$(FW)/include -I$(FW)/fatfs \
           -Wl,--no-warn-rwx-segments -Wl,--gc-sections -ffunction-sections -fdata-sections
-SRCS   := sdput.c $(FW)/sd.c $(FW)/diskio.c $(FW)/libc.c $(FW)/fatfs/ff.c $(FW)/fatfs/ffunicode.c
+SRCS   := sdput.c $(FW)/sd.c $(FW)/diskio.c $(FW)/flashdisk.c $(FW)/libc.c $(FW)/fatfs/ff.c $(FW)/fatfs/ffunicode.c
 
 build/sdput.bin: build/sdput.elf
 	$(CROSS)objcopy -O binary $< $@
