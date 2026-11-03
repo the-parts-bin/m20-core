@@ -4,6 +4,9 @@
 .section .text.start
 .global _start
 _start:
+    li   t0, 0x410000   // UART_DATA: a '*' before anything touches SDRAM
+    li   t1, '*'
+    sw   t1, 0(t0)
     li   sp, 0x802000
     call main
 1:  j    1b

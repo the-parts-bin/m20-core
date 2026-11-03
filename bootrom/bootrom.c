@@ -3,13 +3,17 @@
 // into SDRAM and jumps to it.
 //
 // 1. The SDRAM sweep. The SDRAM's clock is pll_main's phase-shifted
-//    output, and the controller captures read data a fixed number of
+//    output, and the controller captures read data a set number of
 //    cycles after each command; both are set through SDRAM_CFG. For each
-//    extra capture delay and each of the 16 phases, the SDRAM is
+//    read capture delay and each of the 16 phases, the SDRAM is
 //    re-initialized and a 7 KB pattern is written, flushed from the data
 //    cache, and read back. The middle of the longest passing run of phases
-//    is kept. The map goes out on the UART:
-//      sdram: extra 0  ...#####........   (# = pass; phase 0 on the left)
+//    is kept. The map goes out on the UART, one row per extra capture
+//    delay:
+//      sdram: read +0  ...#####........   (phase 0 on the left; # pass,
+//                                          a < 16 words wrong, b < 256)
+//    With no passing setting, it also prints what a few words read back
+//    as, at phase 8 and each capture delay.
 // 2. The firmware: the image's header at M20_FW_FLASH in the SPI flash
 //    (m20_image.h) says how much to copy, where, and where to start; the
 //    copy is checked against its sum, written back from the data cache,
@@ -42,10 +46,10 @@
 #define TEST_BASE    0x800000u
 #ifdef SIM
 #define TEST_WORDS   64u              // simulation: 4 lines, to be quick
-#define EXTRAS       2u
+#define READS        2u
 #else
 #define TEST_WORDS   (0x1C00u / 4u)
-#define EXTRAS       3u
+#define READS        4u
 #endif
 
 static void putc_(uint32_t c) {
@@ -76,8 +80,9 @@ static void wait_cycles(uint32_t n) {
 }
 
 // Sets the phase and capture delay and re-runs the SDRAM's init sequence.
-static void sdram_config(uint32_t phase, uint32_t extra) {
-    SDRAM_CFG = phase | (extra << 4) | SDRAM_REINIT;
+// read is the extra read capture delay in cycles (SDRAM_CFG bits 5:4).
+static void sdram_config(uint32_t phase, uint32_t read) {
+    SDRAM_CFG = phase | (read << 4) | SDRAM_REINIT;
     wait_cycles(400);   // the controller finishes a transfer, starts the init
     while (!(SDRAM_CFG & SDRAM_READY)) {
     }
@@ -132,37 +137,59 @@ static uint32_t longest_run(uint32_t mask, uint32_t *mid) {
 }
 
 static void sdram_sweep(void) {
-    uint32_t best_len = 0, best_phase = 8, best_extra = 0;
-    for (uint32_t extra = 0; extra < EXTRAS; extra++) {
+    uint32_t best_len = 0, best_phase = 8, best_read = 0;
+    for (uint32_t read = 0; read < READS; read++) {
         uint32_t mask = 0;
+        char map[16];
         for (uint32_t phase = 0; phase < 16u; phase++) {
-            sdram_config(phase, extra);
-            uint32_t seed = 0x1234567u + 0x9E3779B9u * (phase + 16u * extra);
-            if (sdram_test(seed) == 0 && sdram_test(~seed) == 0) mask |= 1u << phase;
+            sdram_config(phase, read);
+            uint32_t seed = 0x1234567u + 0x9E3779B9u * (phase + 16u * read);
+            uint32_t e = sdram_test(seed) + sdram_test(~seed);
+            if (e == 0) mask |= 1u << phase;
+            // # all good; a fewer than 16 words wrong, b fewer than 256, . more
+            map[phase] = e == 0 ? '#' : e < 16u ? 'a' : e < 256u ? 'b' : '.';
         }
-        puts_("sdram: extra ");
-        putdec(extra);
+        puts_("sdram: read +");
+        putdec(read);
         puts_("  ");
-        for (uint32_t phase = 0; phase < 16u; phase++) putc_(mask >> phase & 1u ? '#' : '.');
+        for (uint32_t phase = 0; phase < 16u; phase++) putc_((uint8_t)map[phase]);
         uint32_t mid = 0, len = longest_run(mask, &mid);
         if (len > best_len) {
             best_len = len;
             best_phase = mid;
-            best_extra = extra;
+            best_read = read;
         }
         putc_('\n');
     }
-    sdram_config(best_phase, best_extra);
     if (best_len == 0) {
+        // What comes back: 8 words (0xA5000000 + i * 0x010101) at phase 8
+        // with each capture delay.
+        volatile uint32_t *p = (volatile uint32_t *)TEST_BASE;
+        for (uint32_t read = 0; read < READS; read++) {
+            sdram_config(8, read);
+            for (uint32_t i = 0; i < 16u; i++) p[i] = 0xA5000000u + i * 0x010101u;
+            asm volatile("cbo.flush (%0)" :: "r"(TEST_BASE) : "memory");
+            puts_("sdram: phase 8 read +");
+            putdec(read);
+            puts_(":");
+            for (uint32_t i = 0; i < 8u; i++) {
+                putc_(' ');
+                puthex(p[i], 8);
+            }
+            putc_('\n');
+            asm volatile("cbo.inval (%0)" :: "r"(TEST_BASE) : "memory");
+        }
+        sdram_config(8, 0);
         puts_("sdram: no working setting, trying phase 8 anyway\n");
         return;
     }
+    sdram_config(best_phase, best_read);
     puts_("sdram: phase ");
     putdec(best_phase);
     puts_(" (");
     putdec(best_phase * 225u / 10u);
-    puts_(" deg), extra ");
-    putdec(best_extra);
+    puts_(" deg), read +");
+    putdec(best_read);
     puts_(", ");
     putdec(best_len);
     puts_("/16 phases pass\n");

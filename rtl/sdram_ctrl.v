@@ -113,6 +113,10 @@ module sdram_ctrl #(
   assign O_sdram_ba    = sba;
   assign IO_sdram_dq   = dq_oe ? dq_out : 32'bz;
 
+  // DQ is taken on the rising edge, straight from the pins (so that the
+  // register sits in the I/O cell). (A falling-edge option, for half-cycle
+  // steps, was tried for 162 MHz: a second register or a mux in front kept
+  // the inputs out of the I/O cells, and the window shrank.)
   always @(posedge system_clk) dq_in_r <= IO_sdram_dq;
 
   // ---------------------------------------------------------------------
@@ -132,7 +136,7 @@ module sdram_ctrl #(
   reg [4:0]  dma_left;
   wire dma_accept = dma_start && !dma_busy;
 
-  reg [9:0] ref_cnt;
+  reg [11:0] ref_cnt;
   reg       ref_pending;
   reg       reinit_pending;
 
@@ -142,7 +146,7 @@ module sdram_ctrl #(
   localparam [2:0] S_POWERUP = 3'd0, S_INIT = 3'd1, S_IDLE = 3'd2,
                    S_XFER = 3'd3, S_WAIT = 3'd4;
   reg [2:0]  state;
-  reg [14:0] wait_cnt;
+  reg [15:0] wait_cnt;
   reg [3:0]  init_step;
 
   // The transfer being run (latched when it starts)
@@ -151,10 +155,39 @@ module sdram_ctrl #(
   reg [7:0]  x_col;
   reg [4:0]  x_hr;
   reg [6:0]  k;           // cycles since ACTIVE
-  wire [6:0] wi = k - T_RCD;              // word on the bus (commands, write data)
-  wire       in_win = (k >= T_RCD) && (wi < x_words);
-  wire [6:0] wp = k + 7'd2 - T_RCD;       // write-back beat to fetch from wbuf
+  // What to do at the coming edge, computed a cycle ahead from k + 1 (for
+  // 162 MHz: straight from k, the window and column arithmetic didn't fit
+  // in front of the command and address registers):
+  reg        in_win;      // word wi = k - T_RCD is on the bus (commands, write data)
+  reg [6:0]  wi;
+  reg        cmd_pt;      // ... and starts a burst: READ / WRITE
+  reg        last_b;      // ... the last burst (auto-precharge)
+  reg [7:0]  col;         // ... its column
+  reg        wb_fetch;    // fetch write-back beat (k + 2 - T_RCD) / 2 from wbuf
+  reg [2:0]  wb_beat;
+  reg        wb_ack;      // a write-back's data is all out: ack it
+  reg        x_end;       // the transfer ends
+  wire [6:0] kn = k + 7'd1;
+  wire [6:0] wn = kn - T_RCD;
+  wire [6:0] wpn = kn + 7'd2 - T_RCD;
   wire [6:0] k_end = T_RCD + x_words + (x_write ? (T_WR + T_RP + 1) : 7'd8);
+
+  // The next transfer, prepared while idle (registered: the arbitration
+  // and the address selection took a cycle of their own at 162 MHz). A
+  // pending request can't go away while the sequencer is idle, so a
+  // decision taken a cycle late is still right.
+  reg        p_go, p_line, p_write;
+  reg [1:0]  p_bank;
+  reg [10:0] p_row;
+  reg [7:0]  p_col;
+  always @(posedge system_clk) begin
+    p_go    <= line_pending || dma_left != 5'd0;
+    p_line  <= line_pending;
+    p_write <= line_pending && line_write;
+    p_bank  <= line_pending ? line_addr[5:4] : dma_psram_cur[3:2];
+    p_row   <= line_pending ? line_addr[16:6] : dma_psram_cur[14:4];
+    p_col   <= line_pending ? {line_addr[3:0], 4'b0000} : {dma_psram_cur[1:0], 6'd0};
+  end
 
   // Read capture: a flag per issued word, delayed to when its data is in
   // dq_in_r (CL + 1 + rd_extra edges after the command edge).
@@ -167,7 +200,7 @@ module sdram_ctrl #(
   always @(posedge system_clk or negedge rst_n) begin
     if (~rst_n) begin
       state <= S_POWERUP;
-      wait_cnt <= 15'd0;
+      wait_cnt <= 16'd0;
       init_step <= 4'd0;
       init_done <= 1'b0;
       cmd <= C_NOP;
@@ -176,6 +209,15 @@ module sdram_ctrl #(
       dq_oe <= 1'b0;
       dq_out <= 32'd0;
       k <= 7'd0;
+      in_win <= 1'b0;
+      wi <= 7'd0;
+      cmd_pt <= 1'b0;
+      last_b <= 1'b0;
+      col <= 8'd0;
+      wb_fetch <= 1'b0;
+      wb_beat <= 3'd0;
+      wb_ack <= 1'b0;
+      x_end <= 1'b0;
       x_write <= 1'b0;
       x_line <= 1'b0;
       x_words <= 7'd16;
@@ -184,7 +226,7 @@ module sdram_ctrl #(
       dma_left <= 5'd0;
       dma_psram_cur <= 16'd0;
       dma_hr_cur <= 5'd0;
-      ref_cnt <= 10'd0;
+      ref_cnt <= 12'd0;
       ref_pending <= 1'b0;
       reinit_pending <= 1'b0;
       line_busy <= 1'b0;
@@ -206,11 +248,11 @@ module sdram_ctrl #(
         dma_left <= dma_count;
       end
 
-      if (ref_cnt == 10'd0) begin
+      if (ref_cnt == 12'd0) begin
         ref_cnt <= REF_INT - 1;
         if (init_done) ref_pending <= 1'b1;
       end else begin
-        ref_cnt <= ref_cnt - 10'd1;
+        ref_cnt <= ref_cnt - 12'd1;
       end
       if (reinit) reinit_pending <= 1'b1;
 
@@ -235,7 +277,7 @@ module sdram_ctrl #(
       case (state)
         S_POWERUP: begin
           // >= 200 us of NOPs with the clock running
-          wait_cnt <= wait_cnt + 15'd1;
+          wait_cnt <= wait_cnt + 16'd1;
           if (wait_cnt == INIT_WAIT - 1) begin
             state <= S_INIT;
             init_step <= 4'd0;
@@ -266,9 +308,9 @@ module sdram_ctrl #(
         end
 
         S_WAIT: begin
-          if (wait_cnt <= 15'd1)
+          if (wait_cnt <= 16'd1)
             state <= init_done ? S_IDLE : S_INIT;
-          wait_cnt <= wait_cnt - 15'd1;
+          wait_cnt <= wait_cnt - 16'd1;
         end
 
         S_IDLE: begin
@@ -280,31 +322,29 @@ module sdram_ctrl #(
             cmd <= C_REF;
             wait_cnt <= T_RFC;
             state <= S_WAIT;
-          end else if (line_pending || dma_left != 5'd0) begin
-            // ACTIVE now; the bursts follow from k = T_RCD.
+          end else if (p_go) begin
+            // ACTIVE now; the bursts follow from k = T_RCD (T_RCD >= 2, so
+            // nothing happens at k = 1).
             cmd <= C_ACT;
             k <= 7'd1;
+            in_win <= 1'b0;
+            wb_fetch <= 1'b0;
+            wb_ack <= 1'b0;
+            x_end <= 1'b0;
             rj <= 6'd0;
             vr_addr <= 10'd0;   // a write-back's first beat, fetched from wbuf
             state <= S_XFER;
-            if (line_pending) begin
+            sba <= p_bank;
+            sa <= p_row;
+            x_col <= p_col;
+            x_write <= p_write;
+            x_line <= p_line;
+            burst_line <= p_line;
+            x_words <= p_line ? 7'd16 : 7'd64;
+            if (p_line) begin
               line_busy <= 1'b1;
-              x_write <= line_write;
-              x_line <= 1'b1;
-              burst_line <= 1'b1;
-              x_words <= 7'd16;
-              x_col <= {line_addr[3:0], 4'b0000};
-              sba <= line_addr[5:4];
-              sa <= line_addr[16:6];
             end else begin
-              x_write <= 1'b0;
-              x_line <= 1'b0;
-              burst_line <= 1'b0;
-              x_words <= 7'd64;
-              x_col <= {dma_psram_cur[1:0], 6'd0};
               x_hr <= dma_hr_cur;
-              sba <= dma_psram_cur[3:2];
-              sa <= dma_psram_cur[14:4];
               dma_psram_cur <= dma_psram_cur + 16'd1;
               dma_hr_cur <= dma_hr_cur + 5'd1;
               dma_left <= dma_left - 5'd1;
@@ -313,23 +353,33 @@ module sdram_ctrl #(
         end
 
         S_XFER: begin
-          k <= k + 7'd1;
+          k <= kn;
           // READ/WRITE every 8 words, auto-precharge on the last burst.
-          if (in_win && wi[2:0] == 3'd0) begin
+          if (in_win && cmd_pt) begin
             cmd <= x_write ? C_WR : C_RD;
-            sa <= {(wi + 7'd8 == x_words), 2'b00, x_col + wi[5:0]};
+            sa <= {last_b, 2'b00, col};
           end
           // Write data: word wi, from the wbuf beat fetched two cycles ago.
           dq_oe <= in_win && x_write;
           dq_out <= wi[0] ? vr_read_data[63:32] : vr_read_data[31:0];
-          if (x_write && !wp[0] && wp < x_words)
-            vr_addr <= {7'd0, wp[3:1]};
+          if (wb_fetch)
+            vr_addr <= {7'd0, wb_beat};
           // A write-back is acked once wbuf has been read out.
-          if (x_write && k == T_RCD + x_words) begin
+          if (wb_ack) begin
             line_busy <= 1'b0;
             line_ack_toggle <= ~line_ack_toggle;
           end
-          if (k == k_end) state <= S_IDLE;
+          if (x_end) state <= S_IDLE;
+          // The same for the next cycle (k + 1)
+          in_win   <= kn >= T_RCD && wn < x_words;
+          wi       <= wn;
+          cmd_pt   <= wn[2:0] == 3'd0;
+          last_b   <= wn + 7'd8 == x_words;
+          col      <= x_col + wn[5:0];
+          wb_fetch <= x_write && !wpn[0] && wpn < x_words;
+          wb_beat  <= wpn[3:1];
+          wb_ack   <= x_write && kn == T_RCD + x_words;
+          x_end    <= kn == k_end;
         end
 
         default: state <= S_POWERUP;

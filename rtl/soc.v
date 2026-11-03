@@ -93,12 +93,12 @@
 `include "usb_port.v"
 
 module soc #(
-  // 1: cpu_clk is system_clk / 2 from the same clock tree (54 MHz on the
-  // m20; 36 MHz on the m9b), so the bridge is synchronous; 0: unrelated
+  // 1: cpu_clk is system_clk divided down, in phase (54 MHz = 108 / 2 on
+  // the m20; 36 = 72 / 2 on the m9b), so the bridge is synchronous; 0: unrelated
   // clocks, with synchronizers (the m9b's first, 27 MHz design). CLOCK_CNT,
   // the UART and SPI dividers count cpu_clk cycles either way (software:
   // firmware/clock.h).
-  parameter CPU_HALF = 1,
+  parameter CPU_SYNC = 1,
   // 1: SPI_DIV bit 8, the SD card's High Speed clock at cpu_clk (see
   // below). The m9b's 36 MHz; at the m20's 54 MHz it would be over the
   // card's 50, so it is off.
@@ -150,6 +150,7 @@ module soc #(
 
   // SDRAM clock phase for pll_main (SDRAM_CFG bits 3:0)
   output wire [3:0]  sdram_phase,
+  output wire        sdram_ready,   // the SDRAM's init sequence is done (an LED)
 
   // Embedded SDRAM (its clock pin is driven in top.v, from pll_main)
   output wire        O_sdram_cke,
@@ -307,7 +308,7 @@ module soc #(
   wire [63:0] hr_read_data;
   wire [63:0] line_wbuf_rdata;
 
-  psram_bridge #(.SYNC(CPU_HALF)) bridge (
+  psram_bridge #(.SYNC(CPU_SYNC)) bridge (
     .clk(cpu_clk),
     .rst_n(rst_n),
     .cyc(mb_cyc & mb_is_psram),
@@ -449,7 +450,7 @@ module soc #(
       end
       if (mem_addr[3:2] == 2'd2) begin
         spi_div <= mem_wdata[7:0];
-        spi_fast <= mem_wdata[8] & (CPU_HALF != 0) & (SD_FAST != 0);
+        spi_fast <= mem_wdata[8] & (CPU_SYNC != 0) & (SD_FAST != 0);
         spi_fast_inv <= mem_wdata[9];
         spi_fast_sample <= mem_wdata[11:10];
       end
@@ -481,7 +482,8 @@ module soc #(
   assign flash_clk  = spi_flash_oe ? (spi_sclk & spi_cs[0]) : 1'bz;
   assign flash_mosi = spi_flash_oe ? spi_mosi : 1'bz;
   assign sd_cs_n    = ~spi_cs[1];
-  // SD High Speed clock (SPI_DIV bit 8; only with the 36 MHz CPU clock):
+  // SD High Speed clock (SPI_DIV bit 8; the m9b's, with the 36 MHz CPU
+  // clock; off on the m20, SD_FAST = 0, where it would be 54 MHz):
   // system_clk is twice cpu_clk and in phase with it, so a system_clk flop
   // can put out one SCLK period per cpu_clk cycle: low in the cycle's first
   // half, high in its second (while the master's bit_on is set). spi_ph
@@ -494,7 +496,7 @@ module soc #(
   always @(posedge cpu_clk) spi_ph <= ~spi_ph;
   always @(posedge system_clk) begin
     spi_ph_s  <= spi_ph;
-    sclk_fast <= ((spi_ph_s != spi_ph) ^ spi_fast_inv) & spi_bit_on & (CPU_HALF != 0) & (SD_FAST != 0);
+    sclk_fast <= ((spi_ph_s != spi_ph) ^ spi_fast_inv) & spi_bit_on & (CPU_SYNC != 0) & (SD_FAST != 0);
     if (spi_ph_s != spi_ph) spi_miso_mid <= spi_miso;
   end
   // (in either mode the other clock stays low, so the OR doesn't glitch)
@@ -598,6 +600,7 @@ module soc #(
   reg  [1:0] sdram_rd_extra;
   reg        sdram_reinit;
   wire       sdram_init_done;
+  assign sdram_ready = sdram_init_done;
   assign sdram_phase = sdram_phase_r;
   always @(posedge cpu_clk) begin
     sdram_reinit <= 1'b0;
@@ -764,7 +767,10 @@ module soc #(
   wire [10:0] hr_raddr;
   wire [31:0] hr_rdata;
   wire [63:0] hr_ram_doutb;
-  wire [63:0] vr_read_data = burst_line ? line_wbuf_rdata : hr_ram_doutb;
+  // The controller only writes cache lines to SDRAM (DMA goes the other
+  // way), so its write data comes straight from the bridge's wbuf: no mux
+  // with hr_ram's output in front of the SDRAM's data pins.
+  wire [63:0] vr_read_data = line_wbuf_rdata;
   wire        irq_vblank, irq_audio_a, irq_audio_b;
 
   dpb_8k32_64 hr_ram(
@@ -828,9 +834,11 @@ module soc #(
   assign irq_event_toggle = irq_toggle;
 
   // 108 MHz (9.26 ns): CAS latency 3 (2 is only rated to about 100 MHz),
-  // tRCD and tRP 18 ns in 2 cycles, tRC / tRFC 60 ns in 7.
+  // tRCD and tRP 18 ns in 2 cycles, tRC / tRFC 60 ns in 7. (162 MHz was
+  // tried: the timing closed, but the SDRAM's data window was too narrow
+  // to work reliably, for a few percent of speed.)
   sdram_ctrl #(
-    .LINE_SYNC(CPU_HALF),
+    .LINE_SYNC(CPU_SYNC),
     .CL(3'd3), .T_RCD(2), .T_RP(2), .T_WR(2), .T_RFC(7), .T_MRD(3),
     .INIT_WAIT(24576),   // 228 us
     .REF_INT(768)        // 7.1 us

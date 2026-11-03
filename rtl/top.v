@@ -69,6 +69,7 @@ module top (
   wire hdmi_pixel_clk = pixel_clk;
   wire pll_lock;
   wire [3:0] sdram_phase;   // SDRAM_CFG (soc.v), the boot ROM's sweep
+  wire sdram_ready;
 
   pll_main pll_main_instance(
     .clkout(system_clk),
@@ -82,7 +83,7 @@ module top (
 
   // The USB core needs 12 MHz (8 clocks per low-speed bit, within 1.5%):
   // system_clk / 9 from a counter, high for 4 cycles of 9. (A clock from
-  // logic, unconstrained in top.sdc; the core only meets the rest of the
+  // logic, its own group in top.sdc; the core only meets the rest of the
   // design through the synchronizers in usb_port.v.)
   reg [3:0] usb_cnt = 4'd0;
   reg       usb_clk_r = 1'b0;
@@ -261,6 +262,7 @@ module top (
     .usb2_dm(usb2_dm),
     .usb2_dp(usb2_dp),
     .sdram_phase(sdram_phase),
+    .sdram_ready(sdram_ready),
     .O_sdram_cke(O_sdram_cke),
     .O_sdram_cs_n(O_sdram_cs_n),
     .O_sdram_ras_n(O_sdram_ras_n),
@@ -277,9 +279,16 @@ module top (
   // Heartbeat LED: purely cosmetic, confirms the design is alive even
   // without a terminal attached. LEDs on the Tang Nano 20K are active low.
   // -------------------------------------------------------------------
+  // Bring-up status on the other LEDs (on = true): 1 pll_main locked,
+  // 2 cpu_clk running (blinks), 3 out of reset, 4 SDRAM initialized,
+  // 5 system_clk running (blinks).
   reg [23:0] blink_cnt = 0;
   always @(posedge ext_clk) blink_cnt <= blink_cnt + 1'b1;
-  assign led = {5'b11111, ~blink_cnt[23]};
+  reg [25:0] cpu_blink = 0;
+  always @(posedge cpu_clk) cpu_blink <= cpu_blink + 1'b1;
+  reg [26:0] sys_blink = 0;
+  always @(posedge system_clk) sys_blink <= sys_blink + 1'b1;
+  assign led = {~sys_blink[26], ~sdram_ready, ~rst_n, ~cpu_blink[25], ~pll_lock, ~blink_cnt[23]};
   assign sd_dat1 = 1'b1;
   assign sd_dat2 = 1'b1;
 
