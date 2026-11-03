@@ -22,8 +22,11 @@ lines = [
     "integer vexii_init_i;",
     "initial begin",
 ]
-for path, module in (("dut.CPU", "VexiiRiscv"),
-                     ("dut.CPU.integer_RegFilePlugin_logic_regfile_fpga", "RegFileMem")):
+regfiles = [("dut.CPU", "VexiiRiscv"),
+            ("dut.CPU.integer_RegFilePlugin_logic_regfile_fpga", "RegFileMem")]
+if "module RegFileMem_1 (" in v:   # m20: the F extension's register file
+    regfiles.append(("dut.CPU.float_RegFilePlugin_logic_regfile_fpga", "RegFileMem_1"))
+for path, module in regfiles:
     for name, depth in memories(module):
         lines.append(f"  for (vexii_init_i = 0; vexii_init_i <= {depth}; "
                      f"vexii_init_i = vexii_init_i + 1) {path}.{name}[vexii_init_i] = 0;")

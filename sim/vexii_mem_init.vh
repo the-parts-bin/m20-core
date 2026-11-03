@@ -18,4 +18,5 @@ initial begin
   for (vexii_init_i = 0; vexii_init_i <= 511; vexii_init_i = vexii_init_i + 1) dut.CPU.BtbPlugin_logic_mem[vexii_init_i] = 0;
   for (vexii_init_i = 0; vexii_init_i <= 3; vexii_init_i = vexii_init_i + 1) dut.CPU.CsrRamPlugin_logic_mem[vexii_init_i] = 0;
   for (vexii_init_i = 0; vexii_init_i <= 31; vexii_init_i = vexii_init_i + 1) dut.CPU.integer_RegFilePlugin_logic_regfile_fpga.asMem_ram[vexii_init_i] = 0;
+  for (vexii_init_i = 0; vexii_init_i <= 31; vexii_init_i = vexii_init_i + 1) dut.CPU.float_RegFilePlugin_logic_regfile_fpga.asMem_ram[vexii_init_i] = 0;
 end

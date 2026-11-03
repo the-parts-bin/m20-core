@@ -561,7 +561,7 @@ static void store_width_test(void) {
 int main(void) {
     uart_puts("Hello, world from VexiiRiscv on the Tang Nano 20K!\n");
     boot_screen_init();
-    boot_sys(SYS_CPU, "VexiiRiscv RV32IM Zba Zicbop, 54 MHz", UI_TEXT);
+    boot_sys(SYS_CPU, "VexiiRiscv RV32IMF Zba Zicbop, 54 MHz", UI_TEXT);
     boot_sys(SYS_CACHE, "8 KB fetch, 16 KB data (write-back)", UI_TEXT);
     boot_sys(SYS_MEM, "8 MB SDRAM, 108 MHz, 32 bits", UI_TEXT);
     boot_sys(SYS_VIDEO, "720x480 59.94 Hz HDMI", UI_TEXT);
