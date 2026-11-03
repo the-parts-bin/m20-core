@@ -4,9 +4,12 @@
 //
 // Output, one record per line, numbers in hex:
 //   S tex_w s0 su sv t0 tu tv z0 zu zv es et sadj tadj smax tmax
+//   L lit tw_log2 th_log2 soff toff lshift lw lh    (after each S)
+//   M b0 b1 ... b(lw*lh-1)            a lit surface's lightmap
 //   P u v count                       a span, followed by count lines:
-//   X tex_off z16                     its pixels
+//   X tex_off z16 scale               its pixels (scale: the brightness, lit)
 //   E                                 the end
+// Every other surface is lit (sc_span_lit).
 // Usage: gen SEED SURFACES > vectors.txt
 //        gen SEED SURFACES c ROWS > spans.h   (C arrays of the surfaces and
 //        spans, no pixels, the spans in rows 0..ROWS-1: for sim/fw_span)
@@ -16,7 +19,14 @@
 #include <stdlib.h>
 
 static FILE *out;
-#define SC_PIXEL(i, tex_off, z16) fprintf(out, "X %x %x\n", (unsigned)(tex_off), (unsigned)(uint16_t)(z16))
+static uint8_t lm[18 * 18];
+#define CMAX 64
+static int clit[CMAX][8];                 // C mode: the lit surfaces' parameters,
+static uint8_t clm[CMAX][18 * 18];        // and their lightmaps
+#define SC_PIXEL(i, tex_off, z16) fprintf(out, "X %x %x 0\n", (unsigned)(tex_off), (unsigned)(uint16_t)(z16))
+#define SC_LPIXEL(i, tex_off, scale, z16) \
+    fprintf(out, "X %x %x %x\n", (unsigned)(tex_off), (unsigned)(uint16_t)(z16), (unsigned)(scale))
+#define SC_LIGHTMAP(k) ((int32_t)lm[k])
 #include "span_core.h"
 
 static double rnd(double lo, double hi) { return lo + (hi - lo) * (rand() / (RAND_MAX + 1.0)); }
@@ -81,6 +91,38 @@ int main(int argc, char **argv) {
                      : "S %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x\n", r.tex_w,
                r.s0, r.su, r.sv, r.t0, r.tu, r.tv, r.z0, r.zu, r.zv, r.es, r.et,
                r.sadj, r.tadj, r.smax, r.tmax);
+        // Lit: a texture of 8..256 texels a side (wrapping), a mip level
+        // with (w << mip) a multiple of 16 and at most 256 (Quake's
+        // extents), a random lightmap
+        int lit = k % 2;
+        int mip = 0, mmin = w >= 16 && h >= 16 ? 0 : 1, mmax = 0;
+        while ((w << (mmax + 1)) <= 256 && (h << (mmax + 1)) <= 256 && mmax < 3) mmax++;
+        if (mmin > mmax) lit = 0;   // (no such surface: Quake's extents are at most 256)
+        if (lit) {
+            mip = mmin + (mmax > mmin ? rand() % (mmax - mmin + 1) : 0);
+            r.tw_log2 = 3 + rand() % 6;
+            r.th_log2 = 3 + rand() % 6;
+            r.soff = rand() & ((1 << r.tw_log2) - 1);
+            r.toff = rand() & ((1 << r.th_log2) - 1);
+            r.lshift = 4 - mip;
+            r.lw = ((w << mip) >> 4) + 1;
+            int lh = ((h << mip) >> 4) + 1;
+            if (cmode) {
+                // (the C arrays: lit[k], lmap[k], printed after the surfaces)
+                clit[k][0] = 1; clit[k][1] = r.tw_log2; clit[k][2] = r.th_log2; clit[k][3] = r.soff;
+                clit[k][4] = r.toff; clit[k][5] = r.lshift; clit[k][6] = r.lw; clit[k][7] = lh;
+                for (int q = 0; q < r.lw * lh; q++) clm[k][q] = (uint8_t)(rand() & 255);
+            } else {
+                printf("L 1 %x %x %x %x %x %x %x\nM", r.tw_log2, r.th_log2, r.soff, r.toff, r.lshift, r.lw, lh);
+                for (int q = 0; q < r.lw * lh; q++) {
+                    lm[q] = (uint8_t)(rand() & 255);
+                    printf(" %x", lm[q]);
+                }
+                printf("\n");
+            }
+        } else if (!cmode) {
+            printf("L 0 0 0 0 0 0 0 0\n");
+        }
         if (cmode) continue;
         int spans = 1 + rand() % 6;
         for (int j = 0; j < spans; j++) {
@@ -88,11 +130,22 @@ int main(int argc, char **argv) {
             int maxc = 320 - u;
             int count = 1 + rand() % (maxc < 80 ? maxc : (rand() % 4 ? 40 : maxc));
             printf("P %x %x %x\n", u, v, count);
-            sc_span(&r, u, v, count);
+            if (lit) sc_span_lit(&r, u, v, count);
+            else sc_span(&r, u, v, count);
         }
     }
     if (cmode) {
         // the spans, apart: {surface, u, v, count}
+        printf("};\n// lit, tw_log2, th_log2, soff, toff, lshift, lw, lh\nstatic const uint8_t lit[][8] = {\n");
+        for (int k = 0; k < surfaces && k < CMAX; k++)
+            printf("  {%d, %d, %d, %d, %d, %d, %d, %d},\n", clit[k][0], clit[k][1], clit[k][2], clit[k][3],
+                   clit[k][4], clit[k][5], clit[k][6], clit[k][7]);
+        printf("};\nstatic const uint8_t lmap[][18 * 18] = {\n");
+        for (int k = 0; k < surfaces && k < CMAX; k++) {
+            printf("  {");
+            for (int q = 0; q < 18 * 18; q++) printf("%d,", clm[k][q]);
+            printf("},\n");
+        }
         printf("};\nstatic const int16_t span[][4] = {\n");
         srand(argc > 1 ? atoi(argv[1]) + 1 : 2);
         for (int k = 0; k < surfaces; k++) {

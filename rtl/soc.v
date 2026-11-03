@@ -68,6 +68,9 @@
 //                                 span); it waits while the FIFO is full
 //       0x490040   - 0x49004C   : SPAN_FB_BASE, SPAN_FB_STRIDE,
 //                                 SPAN_ZB_BASE, SPAN_ZB_STRIDE (pixels)
+//       0x490060, 0x490064      : SPAN_CMAP_ADDR, SPAN_CMAP_DATA (the
+//                                 colormap for lit spans: a byte a write,
+//                                 the address counting up)
 //       0x490050                : SPAN_STATUS bit 31 busy, bits 9:0 FIFO
 //                                 entries used
 //       0x490054   - 0x49005C   : SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES
@@ -100,9 +103,13 @@
 `include "sdram_ctrl.v"
 `include "span_engine.v"
 `include "spi.v"
+// The USB host (keyboard, mouse): off for now, see below
+// `define M20_USB
+`ifdef M20_USB
 `include "usb_hid_host_rom.v"
 `include "usb_hid_host.v"
 `include "usb_port.v"
+`endif
 
 module soc #(
   // 1: cpu_clk is system_clk divided down, in phase (54 MHz = 108 / 2 on
@@ -571,6 +578,7 @@ module soc #(
   // 0x460000 + 0x20 n.
   // -------------------------------------------------------------------
   wire is_usb = mem_addr[19:16] == 4'h6;
+`ifdef M20_USB
   wire [31:0] usb0_rdata, usb1_rdata;
   wire        usb0_event, usb1_event;
   // The core's 1 ms frame timer (12002 usb_clk cycles)
@@ -608,6 +616,13 @@ module soc #(
   );
   wire usb_report_event = usb0_event | usb1_event;
   wire [31:0] usb_rdata = mem_addr[5] ? usb1_rdata : usb0_rdata;
+`else
+  // (Without M20_USB, below: no host; its registers read 0, "no device".
+  // It is about 490 registers and 480 LUTs, which the lit span engine
+  // needs for now: the device routes at up to about 88% of its CLS.)
+  wire usb_report_event = 1'b0;
+  wire [31:0] usb_rdata = 32'd0;
+`endif
 
   // -------------------------------------------------------------------
   // SDRAM_CFG (0x480000): the SDRAM clock's phase (to pll_main in top.v)
@@ -798,7 +813,7 @@ module soc #(
     .cpu_clk(cpu_clk), .cpu_rst(~rst_n),
     .cmd_we(span_push & ~span_full), .cmd_reg(mem_addr[5:2]), .cmd_data(mem_wdata),
     .cmd_full(span_full),
-    .reg_we(is_span & mem_write & mem_addr[6] & ~mem_addr[4]), .reg_sel(mem_addr[3:2]),
+    .reg_we(is_span & mem_write & mem_addr[6] & ~mem_addr[4]), .reg_sel({mem_addr[5], mem_addr[3:2]}),
     .reg_data(mem_wdata),
     .busy(span_busy), .fifo_used(span_used),
     .stat_pixels(span_pixels), .stat_misses(span_misses), .stat_busy(span_cycles),

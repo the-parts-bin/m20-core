@@ -47,7 +47,9 @@ def shot(fd, out, scale):
     while time.time() < end:
         if need == 4 and len(data) >= 4:   # the size is known: the whole dump's length
             w, h = data[0] | data[1] << 8, data[2] | data[3] << 8
-            need = 4 + 512 + w * h
+            rgb = w & 0x8000 != 0           # RGB565 pixels, no palette
+            w &= 0x7FFF
+            need = 4 + (2 * w * h if rgb else 512 + w * h)
         if len(data) >= need:
             break
         r, _, _ = select.select([fd], [], [], 0.5)
@@ -56,14 +58,22 @@ def shot(fd, out, scale):
     if len(data) < need:
         sys.exit(f"short screenshot: {len(data)} of {need} bytes")
     data = data[4:need]
-    pal = []
-    for i in range(256):
-        c = data[2 * i] | data[2 * i + 1] << 8
-        r, g, b = (c >> 11) & 31, (c >> 5) & 63, c & 31
-        pal += [r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2]
-    img = Image.frombytes("P", (w, h), data[512:])
-    img.putpalette(pal)
-    img = img.convert("RGB")
+    if rgb:
+        px = bytearray()
+        for i in range(0, len(data), 2):
+            c = data[i] | data[i + 1] << 8
+            r, g, b = (c >> 11) & 31, (c >> 5) & 63, c & 31
+            px += bytes((r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2))
+        img = Image.frombytes("RGB", (w, h), bytes(px))
+    else:
+        pal = []
+        for i in range(256):
+            c = data[2 * i] | data[2 * i + 1] << 8
+            r, g, b = (c >> 11) & 31, (c >> 5) & 63, c & 31
+            pal += [r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2]
+        img = Image.frombytes("P", (w, h), data[512:])
+        img.putpalette(pal)
+        img = img.convert("RGB")
     if scale > 1:
         img = img.resize((w * scale, h * scale), Image.NEAREST)
     img.save(out)

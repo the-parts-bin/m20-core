@@ -139,6 +139,15 @@ module span_core (
   input  wire        [5:0]  es, et,
   input  wire signed [31:0] sadj, tadj,
   input  wire signed [31:0] smax, tmax,
+  // Lit spans (span_core.h, sc_span_lit): the texture itself, wrapping
+  // (sizes 2^tw_log2 x 2^th_log2), lit from the surface's lightmap
+  input  wire               lit,
+  input  wire        [3:0]  tw_log2, th_log2,
+  input  wire        [8:0]  soff, toff,
+  input  wire        [2:0]  lshift,
+  input  wire        [4:0]  lw,
+  output reg         [8:0]  lm_k,         // a lightmap sample's index,
+  input  wire        [7:0]  lm_q,         // and the sample, a clock later (registered read)
 
   // A span
   input  wire               span_valid,
@@ -150,20 +159,24 @@ module span_core (
   // Its pixels, left to right
   output reg                pix_valid,
   input  wire               pix_ready,
-  output reg         [23:0] pix_tex,      // offset in the surface cache
+  output reg         [23:0] pix_tex,      // offset in the surface cache (lit: the texture)
+  output reg         [8:0]  pix_scale,    // lit: the brightness, 1..256 (128 = 1.0)
   output reg         [15:0] pix_z,
   output reg                pix_last
 );
   localparam [3:0] S_IDLE = 4'd0, S_SETUP = 4'd1, S_P0 = 4'd2, S_SEG = 4'd3,
-                   S_P1 = 4'd4, S_STEP = 4'd5, S_PIX = 4'd6;
+                   S_P1 = 4'd4, S_STEP = 4'd5, S_PIX = 4'd6, S_L = 4'd7;
   reg [3:0] state;
-  reg [2:0] step;
+  reg [3:0] step;
   assign span_ready = state == S_IDLE;
 
   reg        [8:0]  u, v, cnt;
   reg        [4:0]  n, k;
   reg signed [31:0] sdz, tdz, izi, zpix;
   reg signed [31:0] s, t, s1, t1, ss, ts;
+  // The light (8.8) at the segment's start and end, and its step
+  reg signed [17:0] l, l1, lsl;
+  reg               l_end;     // S_L computes l1 (from s1, t1), else l
 
   // Multiply-add: prod = mul_c * mul_b (low 32 bits), added in the next
   // clock.
@@ -212,6 +225,33 @@ module span_core (
   end
   reg signed [31:0] ds, dt;
   reg signed [49:0] ps, pt;
+  reg signed [17:0] dl;
+  reg signed [35:0] pl;
+  wire signed [17:0] pl_tz = pl[33:16] + {17'd0, pl[35] && pl[15:0] != 16'd0};
+
+  // The light at (s, t) or (s1, t1): the lightmap's samples a b / c d
+  // around it, bilinear (span_core.h, sc_light)
+  wire signed [31:0] l_s = (l_end ? s1 : s) >>> lshift;
+  wire signed [31:0] l_t = (l_end ? t1 : t) >>> lshift;
+  reg        [4:0]  li, lj;
+  reg        [7:0]  lfs, lft;
+  reg        [7:0]  la, lb, lc, ld;
+  // The blend, a step a clock: differences, products, sums (the products
+  // in logic, one a clock: as DSP multiply-adds with a pre-subtract, the
+  // Gowin tools' global net assignment failed for the whole design)
+  reg signed [8:0]  ldif /* synthesis syn_dspstyle = "logic" */;
+  reg signed [17:0] lmul /* synthesis syn_dspstyle = "logic" */;
+  reg signed [17:0] ltop, lbot, ltb;
+  reg signed [26:0] lprod /* synthesis syn_dspstyle = "logic" */;
+  wire signed [17:0] lres = ltop + lprod[25:8];   // (>> 8, floor)
+
+  // A lit pixel's texel: (s, t) + the offsets, wrapped
+  wire [15:0] lx_sum = s[31:16] + {7'd0, soff};
+  wire [15:0] ly_sum = t[31:16] + {7'd0, toff};
+  wire [15:0] lx = lx_sum & ~(16'hFFFF << tw_log2);
+  wire [15:0] ly = ly_sum & ~(16'hFFFF << th_log2);
+  wire [23:0] lit_tex = ({8'd0, ly} << tw_log2) | {8'd0, lx};
+  wire [17:0] l_inv = 18'd65536 - l;
   // (>> 16 rounded toward 0: floor, plus 1 when negative with bits below)
   wire signed [31:0] ps_tz = ps[47:16] + {31'd0, ps[49] && ps[15:0] != 16'd0};
   wire signed [31:0] pt_tz = pt[47:16] + {31'd0, pt[49] && pt[15:0] != 16'd0};
@@ -277,7 +317,8 @@ module span_core (
           end
           if (!p_first) begin
             step <= 3'd0;
-            state <= state == S_P0 ? S_SEG : S_STEP;
+            l_end <= state == S_P1;
+            state <= lit ? S_L : state == S_P0 ? S_SEG : S_STEP;
           end
         end
       end
@@ -302,25 +343,58 @@ module span_core (
         endcase
       end
 
+      // The light at (s, t) (l_end 0) or (s1, t1): four samples read one
+      // a clock (lm_q is lm_k's sample two clocks after lm_k is set), then
+      // the blend
+      S_L: begin
+        step <= step + 4'd1;
+        case (step)
+          4'd0: begin
+            li <= l_s[20:16]; lfs <= l_s[15:8];
+            lj <= l_t[20:16]; lft <= l_t[15:8];
+          end
+          4'd1: lm_k <= lj * lw + {4'd0, li};           // a
+          4'd2: lm_k <= lm_k + 9'd1;                     // b
+          4'd3: begin la <= lm_q; lm_k <= lm_k + {4'd0, lw} - 9'd1; end   // c
+          4'd4: begin lb <= lm_q; lm_k <= lm_k + 9'd1; end                 // d
+          4'd5: begin lc <= lm_q; ldif <= $signed({1'b0, lb}) - $signed({1'b0, la}); end
+          4'd6: begin ld <= lm_q; lmul <= ldif * $signed({1'b0, lfs}); end
+          4'd7: begin ltop <= $signed({2'd0, la, 8'd0}) + lmul; ldif <= $signed({1'b0, ld}) - $signed({1'b0, lc}); end
+          4'd8: lmul <= ldif * $signed({1'b0, lfs});
+          4'd9: lbot <= $signed({2'd0, lc, 8'd0}) + lmul;
+          4'd10: ltb <= lbot - ltop;
+          4'd11: lprod <= ltb * $signed({1'b0, lft});
+          default: begin
+            if (l_end) l1 <= lres; else l <= lres;
+            step <= 3'd0;
+            state <= l_end ? S_STEP : S_SEG;
+          end
+        endcase
+      end
+
       // The steps across the segment
       S_STEP: begin
         step <= step + 3'd1;
         case (step)
-          3'd0: begin ds <= s1 - s; dt <= t1 - t; end
+          3'd0: begin ds <= s1 - s; dt <= t1 - t; dl <= l1 - l; end
           3'd1: begin
             ps <= ds * $signed({1'b0, inv_n});
             pt <= dt * $signed({1'b0, inv_n});
+            pl <= dl * $signed({1'b0, inv_n});
           end
           default: begin
             if (cnt != 9'd0) begin
               ss <= ds >>> 4;
               ts <= dt >>> 4;
+              lsl <= dl >>> 4;
             end else if (n > 5'd1) begin
               ss <= ps_tz;   // rounded toward 0
               ts <= pt_tz;
+              lsl <= pl_tz;
             end else begin
               ss <= 32'sd0;
               ts <= 32'sd0;
+              lsl <= 18'sd0;
             end
             k <= 5'd0;
             state <= S_PIX;
@@ -330,16 +404,19 @@ module span_core (
 
       S_PIX: if (pix_go) begin
         pix_valid <= 1'b1;
-        pix_tex <= s[31:16] + t[31:16] * {12'd0, tex_w};
+        pix_tex <= lit ? lit_tex : s[31:16] + t[31:16] * {12'd0, tex_w};
+        pix_scale <= l[17] ? 9'd256 : l_inv[16:8];   // (span_core.h, sc_scale)
         pix_z <= zpix[31:16];
         pix_last <= cnt == 9'd0 && k == n - 5'd1;
         s <= s + ss;
         t <= t + ts;
+        l <= l + lsl;
         zpix <= zpix + zu;
         k <= k + 5'd1;
         if (k == n - 5'd1) begin
           s <= s1;
           t <= t1;
+          l <= l1;
           step <= 3'd0;
           state <= cnt != 9'd0 ? S_SEG : S_IDLE;
         end

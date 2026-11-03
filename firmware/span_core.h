@@ -6,11 +6,11 @@
 //
 // The includer defines SC_PIXEL(i, tex_off, z16) first: pixel i of the
 // span (u + i), its offset in the surface cache, and its 16-bit z. For
-// the lit spans (sc_span_lit) also SC_LPIXEL(i, tex_off, row, z16): the
-// offset in the texture and the colormap row (0..63, so the pixel is
-// colormap[row * 256 + texel]), and SC_LIGHTMAP(k): the surface's
-// lightmap sample k, 8 bits (Quake's light value >> 6: the row is its top
-// 6 bits).
+// the lit spans (sc_span_lit) also SC_LPIXEL(i, tex_off, scale, z16):
+// the offset in the texture and the brightness, 1..256 (128 = 1.0, Quake's
+// normal light, colormap row 32; 256 = 2.0, row 0), for sc_shade, and
+// SC_LIGHTMAP(k): the surface's lightmap sample k, 8 bits (Quake's light
+// value >> 6).
 #ifndef SPAN_CORE_H
 #define SPAN_CORE_H
 
@@ -132,10 +132,23 @@ static int32_t sc_light(const sc_regs_t *r, int32_t s, int32_t t) {
     return top + (((bot - top) * ft) >> 8);
 }
 
-// The colormap row for a light (8.8): its top 6 bits (the steps between
-// segment ends can take it a little below 0)
-static int32_t sc_row(int32_t l) {
-    return l < 0 ? 0 : (l >> 10) & 63;
+// The brightness for a light (8.8, 0 brightest): (65536 - l) / 256, so
+// 1..256 (the steps between segment ends can take l a little below 0)
+static int32_t sc_scale(int32_t l) {
+    return l < 0 ? 256 : (65536 - l) >> 8;
+}
+
+// A lit texel's colour, RGB565: the palette's RGB888 times the brightness
+// (128 = 1.0), saturated; the fullbright colours (224..255) unlit, as
+// Quake's colormap has them
+static inline uint16_t sc_shade(uint32_t rgb888, int32_t texel, int32_t scale) {
+    if (texel >= 224) scale = 128;
+    uint32_t c[3];
+    for (int k = 0; k < 3; k++) {
+        uint32_t v = ((rgb888 >> (16 - 8 * k)) & 255u) * (uint32_t)scale >> 7;
+        c[k] = v > 255u ? 255u : v;
+    }
+    return (uint16_t)((c[0] >> 3) << 11 | (c[1] >> 2) << 5 | (c[2] >> 3));
 }
 
 // A lit span: as sc_span, with the texel from the texture (wrapping, sizes
@@ -178,7 +191,7 @@ static void sc_span_lit(const sc_regs_t *r, int32_t u, int32_t v, int32_t count)
         for (int32_t k = 0; k < n; k++, i++) {
             int32_t x = ((s >> 16) + r->soff) & smask;
             int32_t y = ((t >> 16) + r->toff) & tmask;
-            SC_LPIXEL(i, (y << r->tw_log2) + x, sc_row(l), (int16_t)(zpix >> 16));
+            SC_LPIXEL(i, (y << r->tw_log2) + x, sc_scale(l), (int16_t)(zpix >> 16));
             s += ss;
             t += ts;
             l += ls;

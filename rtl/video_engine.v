@@ -9,9 +9,10 @@
 //           (blank; was text mode, removed to free logic and the font's
 //           block RAM: text is drawn in software now)
 //   [27:24] reserved
-//   [28]    8 bpp: 2x horizontally -- each source byte makes two pixels,
-//           starting at column hstart; columns outside [hstart, hend) are
-//           black (e.g. 320 pixels doubled into columns 40..679)
+//   [28]    2x horizontally -- each source pixel (a byte at 8 bpp, two
+//           bytes at 16 bpp) makes two, starting at column hstart; columns
+//           outside [hstart, hend) are black (e.g. 320 pixels doubled into
+//           columns 40..679)
 //   [31:29] reserved
 // At the start of line L's front porch (cx == FETCH_X) the entry for line
 // L + 2 is read and its data DMA'd from PSRAM into line buffer (L + 2) & 1
@@ -140,13 +141,15 @@ module video_engine #(
   wire [9:0]  n1y = w1 ? cy_next : cy;
   wire [9:0]  n2y = w2 ? cy_next : cy;
   reg  [11:0] s_xa1, s_xa2;
-  reg  [11:0] s_xd2;      // 8 bpp path: column - hstart (2x lines)
-  reg         s_in2;      // 8 bpp path: column in [hstart, hend)
+  reg  [11:0] s_xd1, s_xd2;   // 16 / 8 bpp paths: column - hstart (2x lines)
+  reg         s_in1, s_in2;   // 16 / 8 bpp paths: column in [hstart, hend)
   reg  [9:0]  s_ya1, s_ya2;
   reg  [31:0] s_e1, s_e2;
   always @(posedge clk) begin
     s_xa1 <= n1x;  s_ya1 <= n1y;
     s_xa2 <= n2x;  s_ya2 <= n2y;
+    s_xd1 <= n1x - hstart;
+    s_in1 <= n1x >= hstart && n1x < hend;
     s_xd2 <= n2x - hstart;
     s_in2 <= n2x >= hstart && n2x < hend;
     s_e1 <= n1y[0] ? entry1 : entry0;
@@ -154,11 +157,13 @@ module video_engine #(
   end
 
   // Stage 1: flags and line buffer offsets (combinational from stage 0).
-  wire        n_act16 = video_enable && s_xa1 < ACTIVE_W && s_ya1 < ACTIVE_H && s_e1[23:22] == MODE_16;
+  wire        dbl16   = s_e1[28];
+  wire        n_act16 = video_enable && s_xa1 < ACTIVE_W && s_ya1 < ACTIVE_H && s_e1[23:22] == MODE_16 &&
+                        (!dbl16 || s_in1);
   wire        dbl8    = s_e2[28];
   wire        n_act8  = video_enable && s_xa2 < ACTIVE_W && s_ya2 < ACTIVE_H && s_e2[23:22] == MODE_8 &&
                         (!dbl8 || s_in2);
-  wire [11:0] n_byte16 = {3'b000, s_e1[21:15], 1'b0} + {s_xa1[10:0], 1'b0};
+  wire [11:0] n_byte16 = {3'b000, s_e1[21:15], 1'b0} + (dbl16 ? {s_xd1[11:1], 1'b0} : {s_xa1[10:0], 1'b0});
   wire [11:0] n_byte8  = {3'b000, s_e2[21:15], 1'b0} + (dbl8 ? {1'b0, s_xd2[11:1]} : {1'b0, s_xa2[10:0]});
   wire [10:0] n_base1  = s_ya1[0] ? BUF_WORDS : 11'd0;
   wire [10:0] n_base2  = s_ya2[0] ? BUF_WORDS : 11'd0;
