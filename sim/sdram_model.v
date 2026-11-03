@@ -8,6 +8,8 @@
 // stays valid until TOH after the next edge (X in between), so a capture
 // outside the valid window shows up as bad data.
 //
+// Writes honour DQM (a byte with its mask bit high is left as it was).
+//
 // It complains ($display "sdram: ERROR ...", counted in errors) about:
 // access before a MODE REGISTER SET, ACTIVE to an open bank, READ/WRITE to
 // a closed bank, tRCD / tRP / tRC / tRFC / tMRD shorter than the given
@@ -78,6 +80,14 @@ module sdram_model #(
     end
   endtask
 
+  // A write's bytes, kept where DQM is high (masked)
+  function [31:0] masked(input [31:0] old, input [31:0] d, input [3:0] m);
+    integer b;
+    begin
+      for (b = 0; b < 4; b = b + 1) masked[b*8 +: 8] = m[b] ? old[b*8 +: 8] : d[b*8 +: 8];
+    end
+  endfunction
+
   wire [3:0] c = {cs_n, ras_n, cas_n, we_n};
   real now;
 
@@ -102,7 +112,7 @@ module sdram_model #(
     if (b_rd || b_wr) begin
       if (b_wr) begin
         if (dq_oe && rq_v[0]) err("bus conflict");
-        mem[{b_base[20:8], b_col + b_n[7:0]}] = dq;
+        mem[{b_base[20:8], b_col + b_n[7:0]}] = masked(mem[{b_base[20:8], b_col + b_n[7:0]}], dq, dqm);
         writes = writes + 1;
       end else begin
         rq_v[cl] = 1'b1;
@@ -146,7 +156,7 @@ module sdram_model #(
           b_n = 0;
           // The first word is this edge's
           if (b_wr) begin
-            mem[{b_base[20:8], b_col}] = dq;
+            mem[{b_base[20:8], b_col}] = masked(mem[{b_base[20:8], b_col}], dq, dqm);
             writes = writes + 1;
           end else begin
             rq_v[cl] = 1'b1;

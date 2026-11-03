@@ -170,7 +170,22 @@ module span_core (
   reg        [9:0]  mul_b;
   reg signed [31:0] mul_c;
   reg signed [31:0] prod;
-  always @(posedge clk) prod <= mul_c * $signed({22'd0, mul_b});
+  // One adder for every multiply-add: mac_a + prod, mac_a picked by the
+  // sequencer (the origin at the span's start, else the value itself)
+  reg        [2:0]  mac_sel;
+  reg signed [31:0] mac_a;
+  always @(*) begin
+    case (mac_sel)
+      3'd0: mac_a = s0;
+      3'd1: mac_a = sdz;
+      3'd2: mac_a = t0;
+      3'd3: mac_a = tdz;
+      3'd4: mac_a = z0;
+      default: mac_a = izi;
+    endcase
+  end
+  wire signed [31:0] mac_sum = mac_a + prod;
+  always @(posedge clk) prod <= mul_c * $signed({1'b0, mul_b});   // 32 x 11 bits
 
   // The perspective unit, and its results in order (s, then t)
   reg               p_go;
@@ -197,8 +212,9 @@ module span_core (
   end
   reg signed [31:0] ds, dt;
   reg signed [49:0] ps, pt;
-  wire signed [49:0] ps_tz = ps + (ps < 0 ? 50'sd65535 : 50'sd0);
-  wire signed [49:0] pt_tz = pt + (pt < 0 ? 50'sd65535 : 50'sd0);
+  // (>> 16 rounded toward 0: floor, plus 1 when negative with bits below)
+  wire signed [31:0] ps_tz = ps[47:16] + {31'd0, ps[49] && ps[15:0] != 16'd0};
+  wire signed [31:0] pt_tz = pt[47:16] + {31'd0, pt[49] && pt[15:0] != 16'd0};
 
   wire [8:0] adv = cnt != 9'd0 ? 9'd16 : {4'd0, n} - 9'd1;
   wire pix_go = !pix_valid || pix_ready;
@@ -221,16 +237,17 @@ module span_core (
       S_SETUP: begin
         step <= step + 3'd1;
         case (step)
-          3'd0: begin mul_c <= sv; mul_b <= {1'b0, v}; end
+          // (mac_sel is set a clock ahead of the sum it picks for)
+          3'd0: begin mul_c <= sv; mul_b <= {1'b0, v}; mac_sel <= 3'd0; end
           3'd1: begin mul_c <= su; mul_b <= {1'b0, u}; end
-          3'd2: begin sdz <= s0 + prod; mul_c <= tv; mul_b <= {1'b0, v}; end
-          3'd3: begin sdz <= sdz + prod; mul_c <= tu; mul_b <= {1'b0, u}; end
-          3'd4: begin tdz <= t0 + prod; mul_c <= zv; mul_b <= {1'b0, v}; end
-          3'd5: begin tdz <= tdz + prod; mul_c <= zu; mul_b <= {1'b0, u}; end
-          3'd6: izi <= z0 + prod;
+          3'd2: begin sdz <= mac_sum; mul_c <= tv; mul_b <= {1'b0, v}; mac_sel <= 3'd1; end
+          3'd3: begin sdz <= mac_sum; mul_c <= tu; mul_b <= {1'b0, u}; mac_sel <= 3'd2; end
+          3'd4: begin tdz <= mac_sum; mul_c <= zv; mul_b <= {1'b0, v}; mac_sel <= 3'd3; end
+          3'd5: begin tdz <= mac_sum; mul_c <= zu; mul_b <= {1'b0, u}; mac_sel <= 3'd4; end
+          3'd6: begin izi <= mac_sum; mac_sel <= 3'd5; end
           default: begin
-            izi <= izi + prod;
-            zpix <= izi + prod;
+            izi <= mac_sum;
+            zpix <= mac_sum;
             step <= 3'd0;
             state <= S_P0;
           end
@@ -274,11 +291,11 @@ module span_core (
             cnt <= cnt >= 9'd16 ? cnt - 9'd16 : 9'd0;
           end
           3'd1: begin mul_c <= su; mul_b <= adv; end
-          3'd2: begin mul_c <= tu; mul_b <= adv; end
-          3'd3: begin sdz <= sdz + prod; mul_c <= zu; mul_b <= adv; end
-          3'd4: tdz <= tdz + prod;
+          3'd2: begin mul_c <= tu; mul_b <= adv; mac_sel <= 3'd1; end
+          3'd3: begin sdz <= mac_sum; mul_c <= zu; mul_b <= adv; mac_sel <= 3'd3; end
+          3'd4: begin tdz <= mac_sum; mac_sel <= 3'd5; end
           default: begin
-            izi <= izi + prod;
+            izi <= mac_sum;
             step <= 3'd0;
             state <= S_P1;
           end
@@ -299,8 +316,8 @@ module span_core (
               ss <= ds >>> 4;
               ts <= dt >>> 4;
             end else if (n > 5'd1) begin
-              ss <= ps_tz[47:16];   // rounded toward 0
-              ts <= pt_tz[47:16];
+              ss <= ps_tz;   // rounded toward 0
+              ts <= pt_tz;
             end else begin
               ss <= 32'sd0;
               ts <= 32'sd0;

@@ -71,6 +71,20 @@ module sdram_ctrl #(
   // write-back data in (vr_read_data, registered one cycle after vr_addr,
   // from the bridge's wbuf while burst_line). A line uses vr_addr[2:0]
   // (the beat), a DMA block vr_addr = {hr block, beat}.
+  // The span engine's line requests (rtl/span_engine.v), in this clock
+  // domain: pending while eng_req_toggle != eng_ack_toggle; eng_write and
+  // eng_addr (byte address bits 22:6) stable until the ack, which comes
+  // when the line is all in (a read: through vr_* while x_eng) or all out
+  // (a write: eng_rdata and eng_rmask, its byte enables, registered one
+  // cycle after vr_addr like the bridge's wbuf). Lowest priority.
+  input  wire        eng_req_toggle,
+  input  wire        eng_write,
+  input  wire [16:0] eng_addr,
+  input  wire [63:0] eng_rdata,
+  input  wire [7:0]  eng_rmask,
+  output reg         eng_ack_toggle,
+  output reg         x_eng,        // the current transfer is the engine's
+
   output reg         vr_read,
   output reg         vr_write,
   output reg  [9:0]  vr_addr,
@@ -108,7 +122,8 @@ module sdram_ctrl #(
   assign O_sdram_ras_n = cmd[2];
   assign O_sdram_cas_n = cmd[1];
   assign O_sdram_wen_n = cmd[0];
-  assign O_sdram_dqm   = 4'b0000;
+  reg  [3:0]  dqm;   // write byte masks (the engine's partial lines)
+  assign O_sdram_dqm   = dqm;
   assign O_sdram_addr  = sa;
   assign O_sdram_ba    = sba;
   assign IO_sdram_dq   = dq_oe ? dq_out : 32'bz;
@@ -130,6 +145,8 @@ module sdram_ctrl #(
   wire line_req_now = LINE_SYNC ? line_req_s[0] : line_req_s[1];
   reg  line_busy;
   wire line_pending = (line_req_now != line_ack_toggle) && !line_busy;
+  reg  eng_busy;
+  wire eng_pending = (eng_req_toggle != eng_ack_toggle) && !eng_busy;
 
   reg [15:0] dma_psram_cur;
   reg [4:0]  dma_hr_cur;
@@ -176,17 +193,20 @@ module sdram_ctrl #(
   // and the address selection took a cycle of their own at 162 MHz). A
   // pending request can't go away while the sequencer is idle, so a
   // decision taken a cycle late is still right.
-  reg        p_go, p_line, p_write;
+  reg        p_go, p_line, p_write, p_eng;
   reg [1:0]  p_bank;
   reg [10:0] p_row;
   reg [7:0]  p_col;
   always @(posedge system_clk) begin
-    p_go    <= line_pending || dma_left != 5'd0;
-    p_line  <= line_pending;
-    p_write <= line_pending && line_write;
-    p_bank  <= line_pending ? line_addr[5:4] : dma_psram_cur[3:2];
-    p_row   <= line_pending ? line_addr[16:6] : dma_psram_cur[14:4];
-    p_col   <= line_pending ? {line_addr[3:0], 4'b0000} : {dma_psram_cur[1:0], 6'd0};
+    // (cache lines, then DMA, then the span engine)
+    p_go    <= line_pending || dma_left != 5'd0 || eng_pending;
+    p_eng   <= !line_pending && dma_left == 5'd0 && eng_pending;
+    p_line  <= line_pending || (dma_left == 5'd0 && eng_pending);
+    p_write <= line_pending ? line_write : dma_left == 5'd0 && eng_pending && eng_write;
+    p_bank  <= line_pending ? line_addr[5:4] : dma_left != 5'd0 ? dma_psram_cur[3:2] : eng_addr[5:4];
+    p_row   <= line_pending ? line_addr[16:6] : dma_left != 5'd0 ? dma_psram_cur[14:4] : eng_addr[16:6];
+    p_col   <= line_pending ? {line_addr[3:0], 4'b0000} :
+               dma_left != 5'd0 ? {dma_psram_cur[1:0], 6'd0} : {eng_addr[3:0], 4'b0000};
   end
 
   // Read capture: a flag per issued word, delayed to when its data is in
@@ -238,6 +258,10 @@ module sdram_ctrl #(
       rd_sr <= 8'd0;
       rj <= 6'd0;
       ack_line_rd <= 1'b0;
+      eng_busy <= 1'b0;
+      eng_ack_toggle <= 1'b0;
+      x_eng <= 1'b0;
+      dqm <= 4'd0;
     end else begin
       cmd <= C_NOP;
       vr_write <= 1'b0;
@@ -268,10 +292,16 @@ module sdram_ctrl #(
           vr_addr <= x_line ? {7'd0, rj[3:1]} : {x_hr, rj[5:1]};
         end
       end
-      ack_line_rd <= rd_take && x_line && rj == 6'd1;
+      ack_line_rd <= rd_take && x_line && !x_eng && rj == 6'd1;
       if (ack_line_rd) begin
         line_busy <= 1'b0;
         line_ack_toggle <= ~line_ack_toggle;
+      end
+      // The engine's read: acked once the last beat is written (the
+      // edge after this one)
+      if (rd_take && x_eng && rj == 6'd15) begin
+        eng_busy <= 1'b0;
+        eng_ack_toggle <= ~eng_ack_toggle;
       end
 
       case (state)
@@ -339,9 +369,12 @@ module sdram_ctrl #(
             x_col <= p_col;
             x_write <= p_write;
             x_line <= p_line;
+            x_eng <= p_eng;
             burst_line <= p_line;
             x_words <= p_line ? 7'd16 : 7'd64;
-            if (p_line) begin
+            if (p_eng) begin
+              eng_busy <= 1'b1;
+            end else if (p_line) begin
               line_busy <= 1'b1;
             end else begin
               x_hr <= dma_hr_cur;
@@ -361,13 +394,20 @@ module sdram_ctrl #(
           end
           // Write data: word wi, from the wbuf beat fetched two cycles ago.
           dq_oe <= in_win && x_write;
-          dq_out <= wi[0] ? vr_read_data[63:32] : vr_read_data[31:0];
+          dq_out <= x_eng ? (wi[0] ? eng_rdata[63:32] : eng_rdata[31:0])
+                          : (wi[0] ? vr_read_data[63:32] : vr_read_data[31:0]);
+          dqm <= in_win && x_write && x_eng ? ~(wi[0] ? eng_rmask[7:4] : eng_rmask[3:0]) : 4'd0;
           if (wb_fetch)
             vr_addr <= {7'd0, wb_beat};
           // A write-back is acked once wbuf has been read out.
           if (wb_ack) begin
-            line_busy <= 1'b0;
-            line_ack_toggle <= ~line_ack_toggle;
+            if (x_eng) begin
+              eng_busy <= 1'b0;
+              eng_ack_toggle <= ~eng_ack_toggle;
+            end else begin
+              line_busy <= 1'b0;
+              line_ack_toggle <= ~line_ack_toggle;
+            end
           end
           if (x_end) state <= S_IDLE;
           // The same for the next cycle (k + 1)

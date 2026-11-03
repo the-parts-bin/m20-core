@@ -62,6 +62,17 @@
 //                                 cycles with a data L1 / fetch L1 bus
 //                                 transaction open, data refills, data
 //                                 write-backs, fetch refills
+//       0x490000   - 0x49003C   : SPAN_CMD    the span engine's commands
+//                                 (span_engine.v): a write to 0x490000 +
+//                                 4 r pushes register r's value (0: a
+//                                 span); it waits while the FIFO is full
+//       0x490040   - 0x49004C   : SPAN_FB_BASE, SPAN_FB_STRIDE,
+//                                 SPAN_ZB_BASE, SPAN_ZB_STRIDE (pixels)
+//       0x490050                : SPAN_STATUS bit 31 busy, bits 9:0 FIFO
+//                                 entries used
+//       0x490054   - 0x49005C   : SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES
+//                                 (counters: pixels drawn, texel cache
+//                                 misses, cpu_clk cycles busy)
 //       0x480000                : SDRAM_CFG   bits 3:0 SDRAM clock phase
 //                                 (22.5 degree steps, reset 8 = 180),
 //                                 bits 5:4 extra read capture delay;
@@ -87,6 +98,7 @@
 `include "bootrom.v"
 `endif
 `include "sdram_ctrl.v"
+`include "span_engine.v"
 `include "spi.v"
 `include "usb_hid_host_rom.v"
 `include "usb_hid_host.v"
@@ -307,6 +319,14 @@ module soc #(
   wire        vr_hr_read, vr_hr_write, burst_line;
   wire [63:0] hr_read_data;
   wire [63:0] line_wbuf_rdata;
+  // The span engine's signals (declared here, ahead of their first use)
+  wire        span_full, span_busy, span_push_wait;
+  wire [9:0]  span_used;
+  wire [31:0] span_pixels, span_misses, span_cycles, span_rdata;
+  wire        eng_req_toggle, eng_write, eng_ack_toggle, x_eng;
+  wire [16:0] eng_addr;
+  wire [63:0] eng_rdata;
+  wire [7:0]  eng_rmask;
 
   psram_bridge #(.SYNC(CPU_SYNC)) bridge (
     .clk(cpu_clk),
@@ -326,7 +346,7 @@ module soc #(
     .line_addr(line_addr),
     .line_ack_toggle(line_ack_toggle),
     .buf_idx(vr_hr_addr[2:0]),
-    .rbuf_we(vr_hr_write & burst_line),
+    .rbuf_we(vr_hr_write & burst_line & ~x_eng),   // (not the span engine's reads)
     .rbuf_wdata(hr_read_data),
     .wbuf_rdata(line_wbuf_rdata)
   );
@@ -402,6 +422,7 @@ module soc #(
   wire is_spi   = mem_addr[19:16] == 4'h5;
   wire is_perf  = mem_addr[19:16] == 4'h7;
   wire is_sdram = mem_addr[19:16] == 4'h8;
+  wire is_span  = mem_addr[19:16] == 4'h9;
   wire [31:0] perf_rdata = mem_addr[4:2] == 3'd0 ? perf_dl1_cycles :
                            mem_addr[4:2] == 3'd1 ? perf_fl1_cycles :
                            mem_addr[4:2] == 3'd2 ? perf_dl1_refills :
@@ -430,7 +451,7 @@ module soc #(
   wire        spi_stream_go = spi_stream_rd & ~spi_busy;
   wire        spi_start_wide = (spi_stream_go & ~mem_addr[4]) | (spi_is_stream & mem_write);
   wire        spi_start = (is_spi & mem_write & (mem_addr[3:2] == 2'd0)) | spi_start_wide;
-  assign      io_wait = spi_stream_rd & spi_busy;
+  assign      io_wait = (spi_stream_rd & spi_busy) | span_push_wait;
   reg  [31:0] spi_word;
   always @(posedge cpu_clk)
     if (spi_stream_go) spi_word <= {spi_rx[7:0], spi_rx[15:8], spi_rx[23:16], spi_rx[31:24]};
@@ -688,6 +709,7 @@ module soc #(
                      is_usb   ? usb_rdata :
                      is_perf  ? perf_rdata :
                      is_sdram ? sdram_rdata :
+                     is_span  ? span_rdata :
                                 32'b0;
 
   // To the pixel clock: levels through two flops, pointer writes as
@@ -767,6 +789,29 @@ module soc #(
   wire [10:0] hr_raddr;
   wire [31:0] hr_rdata;
   wire [63:0] hr_ram_doutb;
+  // -------------------------------------------------------------------
+  // The span engine (span_engine.v): commands and registers from the CPU,
+  // its own port on the SDRAM controller
+  // -------------------------------------------------------------------
+  wire        span_push = is_span & mem_write & ~mem_addr[6];
+  span_engine span (
+    .cpu_clk(cpu_clk), .cpu_rst(~rst_n),
+    .cmd_we(span_push & ~span_full), .cmd_reg(mem_addr[5:2]), .cmd_data(mem_wdata),
+    .cmd_full(span_full),
+    .reg_we(is_span & mem_write & mem_addr[6] & ~mem_addr[4]), .reg_sel(mem_addr[3:2]),
+    .reg_data(mem_wdata),
+    .busy(span_busy), .fifo_used(span_used),
+    .stat_pixels(span_pixels), .stat_misses(span_misses), .stat_busy(span_cycles),
+    .sys_clk(system_clk),
+    .eng_req_toggle(eng_req_toggle), .eng_write(eng_write), .eng_addr(eng_addr),
+    .eng_ack_toggle(eng_ack_toggle), .eng_rdata(eng_rdata), .eng_rmask(eng_rmask),
+    .vr_write(vr_hr_write), .x_eng(x_eng), .vr_addr(vr_hr_addr), .vr_write_data(hr_read_data)
+  );
+  assign span_push_wait = span_push & span_full;
+  assign span_rdata = mem_addr[3:2] == 2'd0 ? {span_busy, 21'd0, span_used} :
+                      mem_addr[3:2] == 2'd1 ? span_pixels :
+                      mem_addr[3:2] == 2'd2 ? span_misses : span_cycles;
+
   // The controller only writes cache lines to SDRAM (DMA goes the other
   // way), so its write data comes straight from the bridge's wbuf: no mux
   // with hr_ram's output in front of the SDRAM's data pins.
@@ -861,6 +906,14 @@ module soc #(
     .line_addr(line_addr),
     .line_ack_toggle(line_ack_toggle),
     .burst_line(burst_line),
+
+    .eng_req_toggle(eng_req_toggle),
+    .eng_write(eng_write),
+    .eng_addr(eng_addr),
+    .eng_rdata(eng_rdata),
+    .eng_rmask(eng_rmask),
+    .eng_ack_toggle(eng_ack_toggle),
+    .x_eng(x_eng),
 
     .vr_read(vr_hr_read),
     .vr_write(vr_hr_write),
