@@ -133,12 +133,17 @@ module span_core (
 
   // The surface (steady while a span is drawn)
   input  wire        [11:0] tex_w,
-  input  wire signed [31:0] s0, su, sv,
-  input  wire signed [31:0] t0, tu, tv,
-  input  wire signed [31:0] z0, zu, zv,
   input  wire        [5:0]  es, et,
-  input  wire signed [31:0] sadj, tadj,
-  input  wire signed [31:0] smax, tmax,
+  // The rest in the engine's register file (16 x 32 LUT RAM, two read
+  // ports, combinational), by command register number: 3 s0, 4 su, 5 sv,
+  // 6 t0, 7 tu, 8 tv, 9 z0, 10 zu, 11 zv, 12 sadj, 13 tadj, 14 smax,
+  // 15 tmax. The sequencer reads them one at a time; port 1 the
+  // gradients (for the multiplier) and the adjusts, port 2 the origins
+  // (for the adder) and the limits. zu also comes as a register of its
+  // own, for the pixels.
+  output reg         [3:0]  rf_a1, rf_a2,
+  input  wire signed [31:0] rf_q1, rf_q2,
+  input  wire signed [31:0] zu,
   // Lit spans (span_core.h, sc_span_lit): the texture itself, wrapping
   // (sizes 2^tw_log2 x 2^th_log2), lit from the surface's lightmap
   input  wire               lit,
@@ -189,12 +194,36 @@ module span_core (
   reg signed [31:0] mac_a;
   always @(*) begin
     case (mac_sel)
-      3'd0: mac_a = s0;
       3'd1: mac_a = sdz;
-      3'd2: mac_a = t0;
       3'd3: mac_a = tdz;
-      3'd4: mac_a = z0;
-      default: mac_a = izi;
+      3'd5: mac_a = izi;
+      default: mac_a = rf_q2;   // 0 s0, 2 t0, 4 z0 (rf_a2, below)
+    endcase
+  end
+
+  // The register file's addresses: what this clock's step reads
+  always @(*) begin
+    rf_a1 = 4'd4;
+    rf_a2 = mac_sel == 3'd2 ? 4'd6 : mac_sel == 3'd4 ? 4'd9 : 4'd3;
+    case (state)
+      S_SETUP: case (step)
+        4'd0: rf_a1 = 4'd5;    // sv
+        4'd1: rf_a1 = 4'd4;    // su
+        4'd2: rf_a1 = 4'd8;    // tv
+        4'd3: rf_a1 = 4'd7;    // tu
+        4'd4: rf_a1 = 4'd11;   // zv
+        default: rf_a1 = 4'd10;   // zu
+      endcase
+      S_SEG: case (step)
+        4'd1: rf_a1 = 4'd4;    // su
+        4'd2: rf_a1 = 4'd7;    // tu
+        default: rf_a1 = 4'd10;   // zu
+      endcase
+      S_P0, S_P1: begin
+        rf_a1 = step == 4'd0 ? 4'd12 : 4'd13;   // sadj, tadj
+        rf_a2 = step == 4'd0 ? 4'd14 : 4'd15;   // smax, tmax
+      end
+      default: ;
     endcase
   end
   wire signed [31:0] mac_sum = mac_a + prod;
@@ -278,12 +307,12 @@ module span_core (
         step <= step + 3'd1;
         case (step)
           // (mac_sel is set a clock ahead of the sum it picks for)
-          3'd0: begin mul_c <= sv; mul_b <= {1'b0, v}; mac_sel <= 3'd0; end
-          3'd1: begin mul_c <= su; mul_b <= {1'b0, u}; end
-          3'd2: begin sdz <= mac_sum; mul_c <= tv; mul_b <= {1'b0, v}; mac_sel <= 3'd1; end
-          3'd3: begin sdz <= mac_sum; mul_c <= tu; mul_b <= {1'b0, u}; mac_sel <= 3'd2; end
-          3'd4: begin tdz <= mac_sum; mul_c <= zv; mul_b <= {1'b0, v}; mac_sel <= 3'd3; end
-          3'd5: begin tdz <= mac_sum; mul_c <= zu; mul_b <= {1'b0, u}; mac_sel <= 3'd4; end
+          3'd0: begin mul_c <= rf_q1; mul_b <= {1'b0, v}; mac_sel <= 3'd0; end   // sv
+          3'd1: begin mul_c <= rf_q1; mul_b <= {1'b0, u}; end                    // su
+          3'd2: begin sdz <= mac_sum; mul_c <= rf_q1; mul_b <= {1'b0, v}; mac_sel <= 3'd1; end   // tv
+          3'd3: begin sdz <= mac_sum; mul_c <= rf_q1; mul_b <= {1'b0, u}; mac_sel <= 3'd2; end   // tu
+          3'd4: begin tdz <= mac_sum; mul_c <= rf_q1; mul_b <= {1'b0, v}; mac_sel <= 3'd3; end   // zv
+          3'd5: begin tdz <= mac_sum; mul_c <= rf_q1; mul_b <= {1'b0, u}; mac_sel <= 3'd4; end   // zu
           3'd6: begin izi <= mac_sum; mac_sel <= 3'd5; end
           default: begin
             izi <= mac_sum;
@@ -298,13 +327,13 @@ module span_core (
       // (lo = 8): two operands, two results.
       S_P0, S_P1: begin
         if (step == 3'd0) begin
-          p_go <= 1'b1; p_v <= sdz; p_e <= es; p_adj <= sadj; p_hi <= smax;
+          p_go <= 1'b1; p_v <= sdz; p_e <= es; p_adj <= rf_q1; p_hi <= rf_q2;   // sadj, smax
           p_lo <= state == S_P0 ? 32'sd0 : 32'sd16;   // (see span_core.h)
           p_first <= 1'b1;
           p_got <= 2'd0;
           step <= 3'd1;
         end else if (step == 3'd1) begin
-          p_go <= 1'b1; p_v <= tdz; p_e <= et; p_adj <= tadj; p_hi <= tmax;
+          p_go <= 1'b1; p_v <= tdz; p_e <= et; p_adj <= rf_q1; p_hi <= rf_q2;   // tadj, tmax
           step <= 3'd2;
         end
         if (p_done) begin
@@ -331,9 +360,9 @@ module span_core (
             n <= cnt >= 9'd16 ? 5'd16 : cnt[4:0];
             cnt <= cnt >= 9'd16 ? cnt - 9'd16 : 9'd0;
           end
-          3'd1: begin mul_c <= su; mul_b <= adv; end
-          3'd2: begin mul_c <= tu; mul_b <= adv; mac_sel <= 3'd1; end
-          3'd3: begin sdz <= mac_sum; mul_c <= zu; mul_b <= adv; mac_sel <= 3'd3; end
+          3'd1: begin mul_c <= rf_q1; mul_b <= adv; end                    // su
+          3'd2: begin mul_c <= rf_q1; mul_b <= adv; mac_sel <= 3'd1; end   // tu
+          3'd3: begin sdz <= mac_sum; mul_c <= rf_q1; mul_b <= adv; mac_sel <= 3'd3; end   // zu
           3'd4: begin tdz <= mac_sum; mac_sel <= 3'd5; end
           default: begin
             izi <= mac_sum;

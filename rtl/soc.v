@@ -103,8 +103,8 @@
 `include "sdram_ctrl.v"
 `include "span_engine.v"
 `include "spi.v"
-// The USB host (keyboard, mouse): off for now, see below
-// `define M20_USB
+// The USB host (keyboard, mouse): on (without it, its registers read 0)
+`define M20_USB
 `ifdef M20_USB
 `include "usb_hid_host_rom.v"
 `include "usb_hid_host.v"
@@ -617,9 +617,9 @@ module soc #(
   wire usb_report_event = usb0_event | usb1_event;
   wire [31:0] usb_rdata = mem_addr[5] ? usb1_rdata : usb0_rdata;
 `else
-  // (Without M20_USB, below: no host; its registers read 0, "no device".
-  // It is about 490 registers and 480 LUTs, which the lit span engine
-  // needs for now: the device routes at up to about 88% of its CLS.)
+  // (Without M20_USB, above: no host; its registers read 0, "no device".
+  // It is about 490 registers and 480 LUTs. With the top.sdc lines for
+  // clk_usb swapped too.)
   wire usb_report_event = 1'b0;
   wire [31:0] usb_rdata = 32'd0;
 `endif

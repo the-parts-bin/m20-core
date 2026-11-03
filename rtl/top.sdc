@@ -12,8 +12,8 @@ create_generated_clock -name clk_sys -source [get_ports {ext_clk}] -master_clock
 create_generated_clock -name clk_cpu -source [get_pins {pll_main_instance/rpll_inst/CLKOUT}] -master_clock clk_sys -divide_by 2 [get_pins {cpu_div/CLKOUT}]
 // The USB core's 12 MHz: system_clk / 9 from a counter in top.v (the
 // register's output net, as the timing report names it). (Only with the
-// USB host, soc.v's M20_USB, off for now: the net is swept without it.)
-// create_clock -name clk_usb -period 83.333 [get_nets {usb_clk_r}]
+// USB host, soc.v's M20_USB: the net is swept without it.)
+create_clock -name clk_usb -period 83.333 [get_nets {usb_clk_r}]
 create_generated_clock -name clk_hdmi_bit -source [get_ports {ext_clk}] -master_clock clk_osc -multiply_by 5 [get_pins {pll_hdmi_instance/rpll_inst/CLKOUT}]
 create_generated_clock -name clk_pix -source [get_pins {pll_hdmi_instance/rpll_inst/CLKOUT}] -master_clock clk_hdmi_bit -divide_by 5 [get_pins {pixel_div/CLKOUT}]
 
@@ -24,9 +24,9 @@ create_generated_clock -name clk_pix -source [get_pins {pll_hdmi_instance/rpll_i
 // so don't time them as synchronous. (The SDRAM's own clock, clkoutp, only
 // leaves the chip; its phase is set at run time, so the SDRAM pins aren't
 // timed against it: the boot ROM's sweep checks them on the board.)
-set_clock_groups -asynchronous -group [get_clocks {clk_osc}] -group [get_clocks {clk_sys clk_cpu}] -group [get_clocks {clk_hdmi_bit clk_pix}]
-// (with M20_USB:)
-// set_clock_groups -asynchronous -group [get_clocks {clk_osc}] -group [get_clocks {clk_sys clk_cpu}] -group [get_clocks {clk_usb}] -group [get_clocks {clk_hdmi_bit clk_pix}]
+// (without M20_USB:)
+// set_clock_groups -asynchronous -group [get_clocks {clk_osc}] -group [get_clocks {clk_sys clk_cpu}] -group [get_clocks {clk_hdmi_bit clk_pix}]
+set_clock_groups -asynchronous -group [get_clocks {clk_osc}] -group [get_clocks {clk_sys clk_cpu}] -group [get_clocks {clk_usb}] -group [get_clocks {clk_hdmi_bit clk_pix}]
 
 // Reports. Custom report_timing commands replace Gowin's default one (the
 // 25 worst setup paths overall), so it is repeated first.

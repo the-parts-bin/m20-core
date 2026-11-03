@@ -120,7 +120,13 @@ module span_engine (
   reg        [22:0] tex_base;
   reg        [11:0] tex_w;
   reg        [5:0]  es, et;
-  reg signed [31:0] s0, su, sv, t0, tu, tv, z0, zu, zv, sadj, tadj, smax, tmax;
+  // Registers 3..15 (s0 .. tmax) in a register file (LUT RAM: span_core
+  // reads them one at a time, two ports), and zu, read every pixel, as a
+  // register too
+  reg  [31:0] srf [0:15];
+  wire [3:0]  rf_a1, rf_a2;
+  wire [31:0] rf_q1 = srf[rf_a1], rf_q2 = srf[rf_a2];
+  reg  signed [31:0] zu;
   reg               lit;
   reg        [3:0]  tw_log2, th_log2;
   reg        [8:0]  soff, toff;
@@ -156,9 +162,8 @@ module span_engine (
   wire [15:0] cp_z;
   span_core core (
     .clk(cpu_clk), .rst(cpu_rst),
-    .tex_w(tex_w), .s0(s0), .su(su), .sv(sv), .t0(t0), .tu(tu), .tv(tv),
-    .z0(z0), .zu(zu), .zv(zv), .es(es), .et(et), .sadj(sadj), .tadj(tadj),
-    .smax(smax), .tmax(tmax),
+    .tex_w(tex_w), .es(es), .et(et),
+    .rf_a1(rf_a1), .rf_a2(rf_a2), .rf_q1(rf_q1), .rf_q2(rf_q2), .zu(zu),
     .lit(lit), .tw_log2(tw_log2), .th_log2(th_log2), .soff(soff), .toff(toff),
     .lshift(lshift), .lw(lw), .lm_k(lm_k), .lm_q(lm_q),
     .span_valid(span_valid), .span_u(span_u), .span_v(span_v), .span_count(span_count),
@@ -233,19 +238,10 @@ module span_engine (
           case (f_q[35:32])
             4'd1: begin tex_base <= f_q[22:0]; tex_new <= !lit; end
             4'd2: begin tex_w <= f_q[11:0]; es <= f_q[17:12]; et <= f_q[23:18]; end
-            4'd3: s0 <= f_q[31:0];
-            4'd4: su <= f_q[31:0];
-            4'd5: sv <= f_q[31:0];
-            4'd6: t0 <= f_q[31:0];
-            4'd7: tu <= f_q[31:0];
-            4'd8: tv <= f_q[31:0];
-            4'd9: z0 <= f_q[31:0];
-            4'd10: zu <= f_q[31:0];
-            4'd11: zv <= f_q[31:0];
-            4'd12: sadj <= f_q[31:0];
-            4'd13: tadj <= f_q[31:0];
-            4'd14: smax <= f_q[31:0];
-            default: tmax <= f_q[31:0];
+            default: begin
+              srf[f_q[35:32]] <= f_q[31:0];
+              if (f_q[35:32] == 4'd10) zu <= f_q[31:0];
+            end
           endcase
           f_valid <= 1'b0;
         end
@@ -298,14 +294,15 @@ module span_engine (
   assign cp_ready = !stall;
 
   always @(posedge cpu_clk) begin
-    if (!stall) tdata_q <= tdata[{t_idx, t_addr[5:3]}];
-    // (no enable: d_texel and c_scale only change when the pipeline moves,
-    // so these just read the same again while it's held; fewer clock
-    // enable loads, which the tools otherwise want on global nets)
-    pal_q <= pal[d_texel];
-    e_r <= pal_q[23:16] * c_scale;
-    e_g <= pal_q[15:8] * c_scale;
-    e_b <= pal_q[7:0] * c_scale;
+    // (All held in a stall: each belongs to the pixel in its stage, and the
+    // stage before holds a different pixel.)
+    if (!stall) begin
+      tdata_q <= tdata[{t_idx, t_addr[5:3]}];
+      pal_q <= pal[d_texel];
+      e_r <= pal_q[23:16] * c_scale;
+      e_g <= pal_q[15:8] * c_scale;
+      e_b <= pal_q[7:0] * c_scale;
+    end
   end
 
   always @(posedge cpu_clk) begin

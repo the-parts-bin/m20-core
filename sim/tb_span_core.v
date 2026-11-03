@@ -27,15 +27,22 @@ module tb;
   reg        [2:0]  lshift;
   reg        [4:0]  lw;
   wire       [8:0]  lm_k;
+  // The engine's register file (3 s0 .. 15 tmax)
+  wire       [3:0]  rf_a1, rf_a2;
+  wire signed [31:0] rf [0:15];
+  assign rf[0] = 0; assign rf[1] = 0; assign rf[2] = 0;
+  assign rf[3] = s0; assign rf[4] = su; assign rf[5] = sv; assign rf[6] = t0;
+  assign rf[7] = tu; assign rf[8] = tv; assign rf[9] = z0; assign rf[10] = zu;
+  assign rf[11] = zv; assign rf[12] = sadj; assign rf[13] = tadj; assign rf[14] = smax;
+  assign rf[15] = tmax;
   reg        [7:0]  lm [0:511];
   reg        [7:0]  lm_q;
   always @(posedge clk) lm_q <= lm[lm_k];   // (a registered read, as the engine's block RAM)
 
   span_core dut (
     .clk(clk), .rst(rst),
-    .tex_w(tex_w), .s0(s0), .su(su), .sv(sv), .t0(t0), .tu(tu), .tv(tv),
-    .z0(z0), .zu(zu), .zv(zv), .es(es), .et(et), .sadj(sadj), .tadj(tadj),
-    .smax(smax), .tmax(tmax),
+    .tex_w(tex_w), .es(es), .et(et),
+    .rf_a1(rf_a1), .rf_a2(rf_a2), .rf_q1(rf[rf_a1]), .rf_q2(rf[rf_a2]), .zu(zu),
     .lit(lit), .tw_log2(tw_log2), .th_log2(th_log2), .soff(soff), .toff(toff),
     .lshift(lshift), .lw(lw), .lm_k(lm_k), .lm_q(lm_q),
     .span_valid(span_valid), .span_u(span_u), .span_v(span_v), .span_count(span_count),
