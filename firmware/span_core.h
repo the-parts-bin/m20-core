@@ -5,7 +5,12 @@
 // what it does.
 //
 // The includer defines SC_PIXEL(i, tex_off, z16) first: pixel i of the
-// span (u + i), its offset in the surface cache, and its 16-bit z.
+// span (u + i), its offset in the surface cache, and its 16-bit z. For
+// the lit spans (sc_span_lit) also SC_LPIXEL(i, tex_off, row, z16): the
+// offset in the texture and the colormap row (0..63, so the pixel is
+// colormap[row * 256 + texel]), and SC_LIGHTMAP(k): the surface's
+// lightmap sample k, 8 bits (Quake's light value >> 6: the row is its top
+// 6 bits).
 #ifndef SPAN_CORE_H
 #define SPAN_CORE_H
 
@@ -21,6 +26,12 @@ typedef struct {
     int32_t es, et;         // 0..60
     int32_t sadj, tadj;     // 16.16
     int32_t smax, tmax;     // bbextents, bbextentt
+    // Lit spans (sc_span_lit): the texture itself, lit per pixel from the
+    // surface's lightmap, instead of the surface cache
+    int32_t tw_log2, th_log2;   // the texture's size at this mip level: powers of 2
+    int32_t soff, toff;         // the texel of the surface's (0, 0) ((texturemins >> mip) & (size - 1))
+    int32_t lshift;             // texels per lightmap sample: 2^lshift (4 - mip)
+    int32_t lw;                 // lightmap samples per row ((extents[0] >> 4) + 1)
 } sc_regs_t;
 
 // 1/m for m in [1, 2): 2^17 / (1 + i/1024), i = 0..1024 (17-18 bits),
@@ -103,5 +114,82 @@ static void sc_span(const sc_regs_t *r, int32_t u, int32_t v, int32_t count) {
         t = t1;
     } while (count > 0);
 }
+
+#ifdef SC_LPIXEL
+// The light at s, t (16.16 texels), 8.8: the lightmap's samples are
+// 2^lshift texels apart, from the surface's (0, 0); bilinear, with 8-bit
+// fractions. (s and t stay below the extents, so i + 1 and j + 1 are
+// samples.)
+static int32_t sc_light(const sc_regs_t *r, int32_t s, int32_t t) {
+    int32_t ls = s >> r->lshift, lt = t >> r->lshift;     // 16.16 samples
+    int32_t i = ls >> 16, j = lt >> 16;
+    int32_t fs = (ls >> 8) & 255, ft = (lt >> 8) & 255;
+    int32_t k = j * r->lw + i;
+    int32_t a = SC_LIGHTMAP(k), b = SC_LIGHTMAP(k + 1);
+    int32_t c = SC_LIGHTMAP(k + r->lw), d = SC_LIGHTMAP(k + r->lw + 1);
+    int32_t top = (a << 8) + (b - a) * fs;
+    int32_t bot = (c << 8) + (d - c) * fs;
+    return top + (((bot - top) * ft) >> 8);
+}
+
+// The colormap row for a light (8.8): its top 6 bits (the steps between
+// segment ends can take it a little below 0)
+static int32_t sc_row(int32_t l) {
+    return l < 0 ? 0 : (l >> 10) & 63;
+}
+
+// A lit span: as sc_span, with the texel from the texture (wrapping, sizes
+// powers of 2) and the light from the lightmap, at the segments' ends and
+// linear between them (it's smooth: the error is small)
+static void sc_span_lit(const sc_regs_t *r, int32_t u, int32_t v, int32_t count) {
+    int32_t sdz = sc_mac(sc_mac(r->s0, v, r->sv), u, r->su);
+    int32_t tdz = sc_mac(sc_mac(r->t0, v, r->tv), u, r->tu);
+    int32_t izi = sc_mac(sc_mac(r->z0, v, r->zv), u, r->zu);
+    int32_t zpix = izi;
+    int32_t i = 0;
+    const int32_t smask = (1 << r->tw_log2) - 1, tmask = (1 << r->th_log2) - 1;
+
+    int32_t s = sc_persp(sdz, izi, r->es, r->sadj, 0, r->smax);
+    int32_t t = sc_persp(tdz, izi, r->et, r->tadj, 0, r->tmax);
+    int32_t l = sc_light(r, s, t);
+    do {
+        int32_t n = count >= SC_SEG ? SC_SEG : count;
+        count -= n;
+        int32_t s1, t1, l1, ss = 0, ts = 0, ls = 0;
+        int32_t adv = count ? SC_SEG : n - 1;
+        sdz = sc_mac(sdz, adv, r->su);
+        tdz = sc_mac(tdz, adv, r->tu);
+        izi = sc_mac(izi, adv, r->zu);
+        s1 = sc_persp(sdz, izi, r->es, r->sadj, SC_SEG, r->smax);
+        t1 = sc_persp(tdz, izi, r->et, r->tadj, SC_SEG, r->tmax);
+        l1 = sc_light(r, s1, t1);
+        if (count) {
+            ss = (s1 - s) >> 4;
+            ts = (t1 - t) >> 4;
+            ls = (l1 - l) >> 4;
+        } else if (n > 1) {
+            int64_t ps = (int64_t)(s1 - s) * sc_inv_n[n - 1];
+            int64_t pt = (int64_t)(t1 - t) * sc_inv_n[n - 1];
+            int64_t pl = (int64_t)(l1 - l) * sc_inv_n[n - 1];
+            ss = (int32_t)((ps + (ps < 0 ? 65535 : 0)) >> 16);
+            ts = (int32_t)((pt + (pt < 0 ? 65535 : 0)) >> 16);
+            ls = (int32_t)((pl + (pl < 0 ? 65535 : 0)) >> 16);
+        }
+        for (int32_t k = 0; k < n; k++, i++) {
+            int32_t x = ((s >> 16) + r->soff) & smask;
+            int32_t y = ((t >> 16) + r->toff) & tmask;
+            SC_LPIXEL(i, (y << r->tw_log2) + x, sc_row(l), (int16_t)(zpix >> 16));
+            s += ss;
+            t += ts;
+            l += ls;
+            zpix = sc_mac(zpix, 1, r->zu);
+        }
+        s = s1;
+        t = t1;
+        l = l1;
+    } while (count > 0);
+}
+
+#endif   // SC_LPIXEL
 
 #endif
