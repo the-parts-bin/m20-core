@@ -14,6 +14,8 @@ img="$here/build/disk.img"
 content_kb=$(du -sk "$dir" | cut -f1)
 size_kb=$(( (content_kb + content_kb / 8 + 128 + 63) / 64 * 64 ))
 [ "$size_kb" -lt 256 ] && size_kb=256
+# (the room above is generous: when the files alone fit, take all 6 MB)
+[ "$size_kb" -gt 6144 ] && [ $((content_kb + 128)) -le 6144 ] && size_kb=6144
 if [ "$size_kb" -gt 6144 ]; then
     echo "$dir needs $size_kb KB, the flash has room for 6144 KB" >&2
     exit 1

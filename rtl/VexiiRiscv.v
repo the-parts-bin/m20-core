@@ -102,8 +102,10 @@ module VexiiRiscv (
   localparam CsrAccessPlugin_logic_fsm_COMPLETION = 2'd3;
 
   wire                LsuL1Plugin_logic_bus_toWishbone_arbiter_arbiter_io_output_ready;
-  wire                FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_valid;
-  wire       [31:0]   FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_payload_data;
+  reg                 FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_valid;
+  reg        [31:0]   FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_payload_data;
+  wire                FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_1_valid;
+  wire       [31:0]   FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_1_payload_data;
   wire                early0_DivPlugin_logic_processing_div_io_cmd_valid;
   reg                 early0_DivPlugin_logic_processing_div_io_cmd_payload_normalized;
   reg        [3:0]    early0_DivPlugin_logic_processing_div_io_cmd_payload_iterations;
@@ -137,9 +139,11 @@ module VexiiRiscv (
   wire       [0:0]    LsuL1Plugin_logic_bus_toWishbone_arbiter_arbiter_io_chosen;
   wire       [1:0]    LsuL1Plugin_logic_bus_toWishbone_arbiter_arbiter_io_chosenOH;
   wire                FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_ready;
+  wire                FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_1_ready;
   wire                FpuUnpackerPlugin_logic_unpacker_arbiter_io_output_valid;
   wire       [31:0]   FpuUnpackerPlugin_logic_unpacker_arbiter_io_output_payload_data;
-  wire       [0:0]    FpuUnpackerPlugin_logic_unpacker_arbiter_io_chosenOH;
+  wire       [0:0]    FpuUnpackerPlugin_logic_unpacker_arbiter_io_chosen;
+  wire       [1:0]    FpuUnpackerPlugin_logic_unpacker_arbiter_io_chosenOH;
   wire                early0_DivPlugin_logic_processing_div_io_cmd_ready;
   wire                early0_DivPlugin_logic_processing_div_io_rsp_valid;
   wire       [31:0]   early0_DivPlugin_logic_processing_div_io_rsp_payload_result;
@@ -230,10 +234,10 @@ module VexiiRiscv (
   wire       [0:0]    _zz_execute_ctrl2_down_LsuL1Plugin_logic_BANKS_MUXES_lane0_1_1;
   wire       [1:0]    _zz_LsuL1Plugin_logic_lsu_ctrl_refillWayNeedWriteback;
   wire       [0:0]    _zz_LsuL1Plugin_logic_lsu_ctrl_doWrite;
-  reg        [1:0]    _zz_37;
-  wire       [1:0]    _zz_38;
-  reg        [1:0]    _zz_39;
-  wire       [2:0]    _zz_40;
+  reg        [1:0]    _zz_38;
+  wire       [1:0]    _zz_39;
+  reg        [1:0]    _zz_40;
+  wire       [2:0]    _zz_41;
   wire       [1:0]    _zz_LsuL1Plugin_logic_shared_write_payload_data_dirty;
   wire       [1:0]    _zz_LsuL1Plugin_logic_shared_write_payload_data_dirty_1;
   wire       [0:0]    _zz_LsuL1Plugin_logic_waysWrite_tag_fault;
@@ -289,8 +293,8 @@ module VexiiRiscv (
   wire       [8:0]    _zz_FpuAddSharedPlugin_logic_pip_node_0_inserter_rs2_exponent;
   wire       [8:0]    _zz_FpuAddSharedPlugin_logic_pip_node_0_inserter_rs2_exponent_1;
   wire       [22:0]   _zz_FpuAddSharedPlugin_logic_pip_node_0_inserter_rs2_mantissa;
-  reg        [1:0]    _zz_41;
-  wire       [1:0]    _zz_42;
+  reg        [1:0]    _zz_42;
+  wire       [1:0]    _zz_43;
   wire       [9:0]    _zz_FpuAddSharedPlugin_logic_pip_node_0_adder_preShift_exp21;
   wire       [9:0]    _zz_FpuAddSharedPlugin_logic_pip_node_0_adder_preShift_exp21_1;
   wire       [9:0]    _zz_FpuAddSharedPlugin_logic_pip_node_0_adder_preShift_exp21_2;
@@ -317,10 +321,10 @@ module VexiiRiscv (
   wire       [24:0]   _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissaUnshifted_2;
   wire       [24:0]   _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissaUnshifted_3;
   wire       [25:0]   _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissaUnshifted_4;
-  wire       [27:0]   _zz__zz_when_Utils_l1411_6;
-  wire       [27:0]   _zz__zz_when_Utils_l1411_5;
-  wire       [27:0]   _zz__zz_when_Utils_l1411_4;
-  wire       [27:0]   _zz__zz_when_Utils_l1411_3;
+  wire       [27:0]   _zz__zz_when_Utils_l1411_10;
+  wire       [27:0]   _zz__zz_when_Utils_l1411_9;
+  wire       [27:0]   _zz__zz_when_Utils_l1411_8;
+  wire       [27:0]   _zz__zz_when_Utils_l1411_7;
   wire       [27:0]   _zz__zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter;
   wire       [27:0]   _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter_2;
   wire       [0:0]    _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter_3;
@@ -378,7 +382,6 @@ module VexiiRiscv (
   wire                _zz__zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_6;
   wire       [0:0]    _zz__zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_7;
   wire       [0:0]    _zz__zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_8;
-  wire       [0:0]    _zz_when_1;
   wire       [32:0]   _zz_execute_ctrl1_down_MUL_SRC1_lane0;
   wire       [32:0]   _zz_execute_ctrl1_down_MUL_SRC2_lane0;
   wire       [46:0]   _zz_execute_ctrl1_down_early0_MulPlugin_logic_mul_VALUES_1_lane0;
@@ -482,13 +485,28 @@ module VexiiRiscv (
   wire       [0:0]    _zz__zz_FpuPackerPlugin_logic_pip_node_0_s0_FLAGS_NX_15;
   wire       [0:0]    _zz__zz_FpuPackerPlugin_logic_pip_node_0_s0_FLAGS_NX_16;
   wire       [1:0]    _zz__zz_FpuPackerPlugin_logic_pip_node_0_s0_FLAGS_NX_17;
-  wire       [2:0]    _zz_43;
-  reg        [2:0]    _zz_44;
-  wire       [2:0]    _zz_45;
-  reg        [2:0]    _zz_46;
-  wire       [2:0]    _zz_47;
-  wire       [0:0]    _zz_48;
+  wire       [2:0]    _zz_44;
+  reg        [2:0]    _zz_45;
+  wire       [2:0]    _zz_46;
+  reg        [2:0]    _zz_47;
+  wire       [2:0]    _zz_48;
+  wire       [0:0]    _zz_49;
   wire       [7:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_EXP_SUBNORMAL;
+  wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE;
+  wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE_1;
+  wire       [7:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE_2;
+  wire       [9:0]    _zz__zz_when_AFix_l1203_1_1;
+  wire       [9:0]    _zz__zz_when_AFix_l1203_1_2;
+  wire       [7:0]    _zz__zz_when_AFix_l1203_1_3;
+  wire       [9:0]    _zz__zz_when_AFix_l1203_1_4;
+  wire       [25:0]   _zz__zz_when_Utils_l1411_6;
+  wire       [25:0]   _zz__zz_when_Utils_l1411_5;
+  wire       [25:0]   _zz__zz_when_Utils_l1411_4;
+  wire       [25:0]   _zz__zz_when_Utils_l1411_3;
+  wire       [25:0]   _zz__zz_FpuPackerPlugin_logic_s1_subnormal_manShifter;
+  wire       [25:0]   _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_2;
+  wire       [25:0]   _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_3;
+  wire       [0:0]    _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_4;
   wire       [1:0]    _zz_FpuPackerPlugin_logic_pip_node_1_s1_roundAdjusted;
   wire       [0:0]    _zz_FpuPackerPlugin_logic_pip_node_1_s1_roundAdjusted_1;
   wire       [22:0]   _zz_FpuPackerPlugin_logic_s1_manIncrWithCarry;
@@ -502,19 +520,24 @@ module VexiiRiscv (
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_1_s1_EXP_RESULT;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_1_s1_EXP_RESULT_1;
   wire       [22:0]   _zz_FpuPackerPlugin_logic_pip_node_1_s1_MAN_RESULT;
+  wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL;
+  wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_1;
+  wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_2;
+  wire       [7:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_3;
+  wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_4;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_1;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_2;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_3;
   wire       [7:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_4;
   wire       [7:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_MAX;
-  wire       [7:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_MIN;
+  wire       [8:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_MIN;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_OVERFLOW;
   wire       [7:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_OVERFLOW_1;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_OVERFLOW_2;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW_1;
-  wire       [7:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW_2;
+  wire       [8:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW_2;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_1_s0_VALUE_exponent;
   wire       [7:0]    _zz_FpuPackerPlugin_logic_pip_node_1_s0_EXP_SUBNORMAL;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_2_s0_VALUE_exponent;
@@ -687,12 +710,24 @@ module VexiiRiscv (
   wire       [7:0]    _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_exponent;
   wire       [8:0]    _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent;
   wire       [7:0]    _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent_1;
+  wire       [8:0]    _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent_2;
+  wire       [8:0]    _zz_FpuUnpack_RS1_normalizer_exponent;
+  wire       [8:0]    _zz_FpuUnpack_RS1_normalizer_exponent_1;
+  wire       [6:0]    _zz_FpuUnpack_RS1_normalizer_exponent_2;
   wire       [7:0]    _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_exponent;
   wire       [8:0]    _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent;
   wire       [7:0]    _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent_1;
+  wire       [8:0]    _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent_2;
+  wire       [8:0]    _zz_FpuUnpack_RS2_normalizer_exponent;
+  wire       [8:0]    _zz_FpuUnpack_RS2_normalizer_exponent_1;
+  wire       [6:0]    _zz_FpuUnpack_RS2_normalizer_exponent_2;
   wire       [7:0]    _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_exponent;
   wire       [8:0]    _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent;
   wire       [7:0]    _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent_1;
+  wire       [8:0]    _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent_2;
+  wire       [8:0]    _zz_FpuUnpack_RS3_normalizer_exponent;
+  wire       [8:0]    _zz_FpuUnpack_RS3_normalizer_exponent_1;
+  wire       [6:0]    _zz_FpuUnpack_RS3_normalizer_exponent_2;
   wire       [5:0]    _zz_FpuUnpackerPlugin_logic_packPort_cmd_value_exponent;
   wire       [0:0]    _zz_decode_ctrls_1_down_AguPlugin_CLEAN_0;
   wire       [0:0]    _zz_decode_ctrls_1_down_AguPlugin_CLEAN_0_1;
@@ -1789,8 +1824,11 @@ module VexiiRiscv (
   reg                 execute_ctrl2_up_Prediction_ALIGNED_JUMPED_lane0;
   reg        [31:0]   execute_ctrl2_up_Decode_UOP_lane0;
   wire                execute_ctrl0_down_COMPLETED_lane0;
+  wire                execute_ctrl0_down_RS3_ENABLE_lane0;
   wire       [4:0]    execute_ctrl0_down_RD_PHYS_lane0;
   wire       [0:0]    execute_ctrl0_down_RD_RFID_lane0;
+  wire                execute_ctrl0_down_RS2_ENABLE_lane0;
+  wire                execute_ctrl0_down_RS1_ENABLE_lane0;
   wire                execute_ctrl0_down_FpuPackerPlugin_RESERVED_ON_early0_AT_8_lane0;
   wire                execute_ctrl0_down_FpuAddSharedPlugin_RESERVED_ON_early0_AT_4_lane0;
   wire                execute_ctrl0_down_FpuPackerPlugin_RESERVED_ON_early0_AT_4_lane0;
@@ -1885,6 +1923,9 @@ module VexiiRiscv (
   reg                 execute_ctrl1_up_early0_IntAluPlugin_SEL_lane0;
   reg        [31:0]   execute_ctrl1_up_early0_SrcPlugin_SRC2_lane0;
   reg        [31:0]   execute_ctrl1_up_early0_SrcPlugin_SRC1_lane0;
+  reg        [0:0]    execute_ctrl1_up_RS3_RFID_lane0;
+  reg        [0:0]    execute_ctrl1_up_RS2_RFID_lane0;
+  reg        [0:0]    execute_ctrl1_up_RS1_RFID_lane0;
   reg        [15:0]   execute_ctrl1_up_Decode_UOP_ID_lane0;
   reg        [23:0]   execute_ctrl1_up_PC_lane0;
   reg                 execute_ctrl1_up_FpuPackerPlugin_RESERVED_ON_early0_AT_8_lane0;
@@ -2379,36 +2420,43 @@ module VexiiRiscv (
   wire       [31:0]   execute_ctrl1_lane0_integer_WriteBackPlugin_logic_DATA_lane0_bypass;
   wire                FpuUnpackerPlugin_logic_unpacker_node_1_isValid;
   wire                FpuUnpackerPlugin_logic_unpacker_node_0_isValid;
+  reg        [0:0]    FpuUnpackerPlugin_logic_unpacker_node_1_input_source;
   reg                 FpuUnpackerPlugin_logic_unpacker_node_2_valid;
   reg                 FpuUnpackerPlugin_logic_unpacker_node_1_valid;
   wire                execute_ctrl1_down_FpuUnpackerPlugin_SEL_I2F_lane0;
+  wire       [0:0]    execute_ctrl1_down_RS3_RFID_lane0;
+  reg                 execute_ctrl1_up_RS3_ENABLE_lane0;
   wire       [1:0]    execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_mode;
   wire                execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_quiet;
   wire                execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_sign;
-  wire       [8:0]    execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent;
-  wire       [22:0]   execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_mantissa;
+  reg        [8:0]    execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent;
+  reg        [22:0]   execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_mantissa;
   wire       [1:0]    execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_mode;
   wire                execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_quiet;
   wire                execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_sign;
   wire       [7:0]    execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_exponent;
   wire       [22:0]   execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_mantissa;
   wire                execute_ctrl1_down_FpuUnpack_RS3_IS_SUBNORMAL_lane0;
+  wire       [0:0]    execute_ctrl1_down_RS2_RFID_lane0;
+  reg                 execute_ctrl1_up_RS2_ENABLE_lane0;
   wire       [1:0]    execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_mode;
   wire                execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_quiet;
   wire                execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_sign;
-  wire       [8:0]    execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent;
-  wire       [22:0]   execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_mantissa;
+  reg        [8:0]    execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent;
+  reg        [22:0]   execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_mantissa;
   wire       [1:0]    execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_mode;
   wire                execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_quiet;
   wire                execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_sign;
   wire       [7:0]    execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_exponent;
   wire       [22:0]   execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_mantissa;
   wire                execute_ctrl1_down_FpuUnpack_RS2_IS_SUBNORMAL_lane0;
+  wire       [0:0]    execute_ctrl1_down_RS1_RFID_lane0;
+  reg                 execute_ctrl1_up_RS1_ENABLE_lane0;
   wire       [1:0]    execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_mode;
   wire                execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_quiet;
   wire                execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_sign;
-  wire       [8:0]    execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent;
-  wire       [22:0]   execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_mantissa;
+  reg        [8:0]    execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent;
+  reg        [22:0]   execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_mantissa;
   wire       [1:0]    execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_mode;
   wire                execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_quiet;
   wire                execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_sign;
@@ -2645,11 +2693,9 @@ module VexiiRiscv (
   wire                execute_ctrl1_down_early0_BranchPlugin_logic_alu_EQ_lane0;
   wire                execute_ctrl1_down_LsuPlugin_logic_pmpPort_logic_NEED_HIT_lane0;
   wire                fetch_logic_ctrls_0_down_FetchL1Plugin_logic_pmpPort_logic_NEED_HIT;
-  wire                FpuPackerPlugin_logic_pip_node_1_isValid;
   wire                FpuPackerPlugin_logic_pip_node_1_isReady;
   wire                FpuPackerPlugin_logic_pip_node_0_isValid;
   wire                FpuPackerPlugin_logic_pip_node_0_isReady;
-  reg        [7:0]    FpuPackerPlugin_logic_pip_node_1_s0_EXP_SUBNORMAL;
   reg        [3:0]    FpuPackerPlugin_logic_pip_node_1_s0_GROUP_OH;
   reg        [15:0]   FpuPackerPlugin_logic_pip_node_1_Decode_UOP_ID;
   reg                 FpuPackerPlugin_logic_pip_node_1_s0_FLAGS_NX;
@@ -2671,6 +2717,8 @@ module VexiiRiscv (
   reg                 FpuPackerPlugin_logic_pip_node_2_valid;
   reg        [3:0]    FpuPackerPlugin_logic_pip_node_2_s0_GROUP_OH;
   reg                 FpuPackerPlugin_logic_pip_node_2_s1_ROUNDING_INCR;
+  reg                 FpuPackerPlugin_logic_pip_node_2_s0_subnormal_ENABLE;
+  reg        [1:0]    FpuPackerPlugin_logic_pip_node_2_s1_roundAdjusted;
   reg                 FpuPackerPlugin_logic_pip_node_2_s1_manLsb;
   reg        [2:0]    FpuPackerPlugin_logic_pip_node_2_s0_ROUNDMODE;
   reg        [1:0]    FpuPackerPlugin_logic_pip_node_2_s0_VALUE_mode;
@@ -2680,13 +2728,13 @@ module VexiiRiscv (
   reg        [24:0]   FpuPackerPlugin_logic_s2_mr;
   wire                FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW;
   wire                FpuPackerPlugin_logic_pip_node_2_s2_EXP_OVERFLOW;
-  wire       [7:0]    FpuPackerPlugin_logic_pip_node_2_s2_EXP_MIN;
+  wire       [8:0]    FpuPackerPlugin_logic_pip_node_2_s2_EXP_MIN;
   wire       [7:0]    FpuPackerPlugin_logic_pip_node_2_s2_EXP_MAX;
   reg        [0:0]    FpuPackerPlugin_logic_pip_node_2_s0_FORMAT;
   wire       [9:0]    FpuPackerPlugin_logic_pip_node_2_s2_EXP;
-  reg        [7:0]    FpuPackerPlugin_logic_pip_node_2_s0_EXP_SUBNORMAL;
-  reg        [9:0]    FpuPackerPlugin_logic_pip_node_2_s1_EXP_RESULT;
   wire                FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL;
+  reg        [9:0]    FpuPackerPlugin_logic_pip_node_2_s1_EXP_RESULT;
+  reg        [7:0]    FpuPackerPlugin_logic_pip_node_2_s0_EXP_SUBNORMAL;
   wire       [22:0]   FpuPackerPlugin_logic_pip_node_1_s1_MAN_RESULT;
   wire       [9:0]    FpuPackerPlugin_logic_pip_node_1_s1_EXP_RESULT;
   wire       [9:0]    FpuPackerPlugin_logic_pip_node_1_s1_EXP_INCR;
@@ -2695,12 +2743,22 @@ module VexiiRiscv (
   wire                FpuPackerPlugin_logic_pip_node_1_s1_manLsb;
   wire       [1:0]    FpuPackerPlugin_logic_pip_node_1_s1_roundAdjusted;
   reg        [0:0]    FpuPackerPlugin_logic_pip_node_1_s0_FORMAT;
-  wire       [24:0]   FpuPackerPlugin_logic_pip_node_1_s1_MAN_SHIFTED;
+  wire                FpuPackerPlugin_logic_pip_node_1_isValid;
+  reg                 FpuPackerPlugin_logic_pip_node_1_s0_subnormal_ENABLE;
+  reg        [25:0]   _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter;
+  reg        [25:0]   _zz_when_Utils_l1411_3;
+  reg        [25:0]   _zz_when_Utils_l1411_4;
+  reg        [25:0]   _zz_when_Utils_l1411_5;
+  reg        [25:0]   _zz_when_Utils_l1411_6;
+  wire       [9:0]    FpuPackerPlugin_logic_pip_node_1_s1_subnormal_EXP_DIF_PLUS_ONE;
+  reg        [7:0]    FpuPackerPlugin_logic_pip_node_1_s0_EXP_SUBNORMAL;
+  reg        [24:0]   FpuPackerPlugin_logic_pip_node_1_s1_MAN_SHIFTED;
   reg        [1:0]    FpuPackerPlugin_logic_pip_node_1_s0_VALUE_mode;
   reg                 FpuPackerPlugin_logic_pip_node_1_s0_VALUE_quiet;
   reg                 FpuPackerPlugin_logic_pip_node_1_s0_VALUE_sign;
   reg        [9:0]    FpuPackerPlugin_logic_pip_node_1_s0_VALUE_exponent;
   reg        [24:0]   FpuPackerPlugin_logic_pip_node_1_s0_VALUE_mantissa;
+  wire                FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE;
   wire       [7:0]    FpuPackerPlugin_logic_pip_node_0_s0_EXP_SUBNORMAL;
   reg        [3:0]    FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH;
   wire                FpuPackerPlugin_logic_pip_node_0_valid;
@@ -2907,11 +2965,13 @@ module VexiiRiscv (
   reg        [31:0]   execute_ctrl1_up_float_RS3_lane0;
   reg        [31:0]   execute_ctrl1_up_float_RS2_lane0;
   reg        [31:0]   execute_ctrl1_up_float_RS1_lane0;
+  reg        [0:0]    FpuUnpackerPlugin_logic_unpacker_node_2_input_source;
   wire                FpuUnpackerPlugin_logic_unpacker_node_2_isValid;
   reg        [5:0]    FpuUnpackerPlugin_logic_unpacker_node_2_setup_shiftBy;
   reg        [31:0]   FpuUnpackerPlugin_logic_unpacker_node_2_input_args_data;
   wire       [5:0]    FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy;
   reg        [31:0]   FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data;
+  wire       [0:0]    FpuUnpackerPlugin_logic_unpacker_node_0_input_source;
   wire       [31:0]   FpuUnpackerPlugin_logic_unpacker_node_0_input_args_data;
   wire                FpuUnpackerPlugin_logic_unpacker_node_0_valid;
   wire                FpuAddSharedPlugin_logic_pip_node_3_isValid;
@@ -3047,10 +3107,10 @@ module VexiiRiscv (
   wire       [26:0]   FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissa;
   wire       [27:0]   FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter;
   reg        [27:0]   _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter;
-  reg        [27:0]   _zz_when_Utils_l1411_3;
-  reg        [27:0]   _zz_when_Utils_l1411_4;
-  reg        [27:0]   _zz_when_Utils_l1411_5;
-  reg        [27:0]   _zz_when_Utils_l1411_6;
+  reg        [27:0]   _zz_when_Utils_l1411_7;
+  reg        [27:0]   _zz_when_Utils_l1411_8;
+  reg        [27:0]   _zz_when_Utils_l1411_9;
+  reg        [27:0]   _zz_when_Utils_l1411_10;
   reg        [4:0]    FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat;
   wire       [25:0]   FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissaUnshifted;
   wire       [25:0]   FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_xMantissa;
@@ -4151,7 +4211,7 @@ module VexiiRiscv (
   wire                when_AFix_l1203;
   reg        [4:0]    _zz_FpuAddSharedPlugin_logic_pip_node_0_adder_preShift_expDifAbsSat;
   wire                when_UInt_l119;
-  wire       [27:0]   _zz_when_Utils_l1411_7;
+  wire       [27:0]   _zz_when_Utils_l1411_11;
   reg                 _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter_1;
   wire                when_Utils_l1411;
   wire                when_Utils_l1411_1;
@@ -4239,6 +4299,9 @@ module VexiiRiscv (
   reg                 FpuUnpackerPlugin_logic_unpacker_results_0_valid;
   wire       [5:0]    FpuUnpackerPlugin_logic_unpacker_results_0_payload_shift;
   wire       [31:0]   FpuUnpackerPlugin_logic_unpacker_results_0_payload_data;
+  reg                 FpuUnpackerPlugin_logic_unpacker_results_1_valid;
+  wire       [5:0]    FpuUnpackerPlugin_logic_unpacker_results_1_payload_shift;
+  wire       [31:0]   FpuUnpackerPlugin_logic_unpacker_results_1_payload_data;
   wire       [32:0]   _zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy;
   wire                _zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_1;
   wire                _zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_2;
@@ -4319,10 +4382,11 @@ module VexiiRiscv (
   wire                _zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_77;
   wire                _zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_78;
   wire       [31:0]   FpuUnpackerPlugin_logic_unpacker_logic_shifter;
+  wire       [1:0]    _zz_27;
   reg                 FpuUnpackerPlugin_logic_onUnpack_firstCycle;
   wire                when_FpuUnpackerPlugin_l165;
-  wire       [2:0]    FpuUnpackerPlugin_logic_onUnpack_fsmRequesters;
-  wire       [2:0]    FpuUnpackerPlugin_logic_onUnpack_fsmServed;
+  reg        [2:0]    FpuUnpackerPlugin_logic_onUnpack_fsmRequesters;
+  reg        [2:0]    FpuUnpackerPlugin_logic_onUnpack_fsmServed;
   reg        [60:0]   _zz_execute_ctrl2_down_early0_MulPlugin_logic_steps_0_adders_0_lane0;
   reg        [60:0]   _zz_execute_ctrl2_down_early0_MulPlugin_logic_steps_0_adders_0_lane0_1;
   reg        [60:0]   _zz_execute_ctrl2_down_early0_MulPlugin_logic_steps_0_adders_0_lane0_2;
@@ -4599,7 +4663,6 @@ module VexiiRiscv (
   wire       [2:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_ROUNDMODE;
   wire       [2:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_ROUNDMODE_1;
   wire       [4:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_FLAGS_NX;
-  wire       [2:0]    _zz_27;
   wire       [2:0]    _zz_28;
   wire       [2:0]    _zz_29;
   wire       [2:0]    _zz_30;
@@ -4607,6 +4670,24 @@ module VexiiRiscv (
   wire       [2:0]    _zz_32;
   wire       [2:0]    _zz_33;
   wire       [2:0]    _zz_34;
+  wire       [2:0]    _zz_35;
+  wire       [9:0]    _zz_when_AFix_l1203_1;
+  reg        [9:0]    _zz_FpuPackerPlugin_logic_pip_node_1_s1_subnormal_EXP_DIF_PLUS_ONE;
+  wire                when_AFix_l1203_1;
+  reg        [4:0]    _zz_FpuPackerPlugin_logic_s1_subnormal_manShift;
+  wire                when_UInt_l119_1;
+  reg        [4:0]    FpuPackerPlugin_logic_s1_subnormal_manShift;
+  wire       [25:0]   _zz_when_Utils_l1411_12;
+  reg                 _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_1;
+  wire                when_Utils_l1411_5;
+  wire                when_Utils_l1411_6;
+  wire                when_Utils_l1411_7;
+  wire                when_Utils_l1411_8;
+  wire                when_Utils_l1411_9;
+  reg        [24:0]   FpuPackerPlugin_logic_s1_subnormal_manShifter;
+  reg        [1:0]    FpuPackerPlugin_logic_s1_subnormal_counter;
+  wire                FpuPackerPlugin_logic_s1_subnormal_freezeIt;
+  wire                when_FpuPackerPlugin_l134;
   reg                 _zz_FpuPackerPlugin_logic_pip_node_1_s1_ROUNDING_INCR;
   wire       [0:0]    FpuPackerPlugin_logic_s1_incrBy;
   wire       [23:0]   FpuPackerPlugin_logic_s1_manIncrWithCarry;
@@ -4627,6 +4708,8 @@ module VexiiRiscv (
   reg                 FpuPackerPlugin_logic_s2_nx;
   reg                 FpuPackerPlugin_logic_s2_of;
   reg                 FpuPackerPlugin_logic_s2_uf;
+  wire                when_FpuPackerPlugin_l208;
+  wire                when_FpuPackerPlugin_l210;
   reg                 when_FpuPackerPlugin_l224;
   reg                 _zz_when_FpuPackerPlugin_l241;
   wire                when_FpuPackerPlugin_l241;
@@ -4924,6 +5007,19 @@ module VexiiRiscv (
   wire       [1:0]    _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_mode;
   wire       [1:0]    _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_mode_1;
   reg        [1:0]    _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_mode_2;
+  wire                FpuUnpack_RS1_normalizer_unpackerSel;
+  wire                FpuUnpack_RS1_normalizer_valid;
+  reg                 FpuUnpack_RS1_normalizer_validReg;
+  wire                when_FpuUnpackerPlugin_l234;
+  reg                 FpuUnpack_RS1_normalizer_asked;
+  wire                when_FpuUnpackerPlugin_l235;
+  reg                 FpuUnpack_RS1_normalizer_served;
+  wire                when_FpuUnpackerPlugin_l236;
+  reg        [8:0]    FpuUnpack_RS1_normalizer_exponent;
+  reg        [22:0]   FpuUnpack_RS1_normalizer_mantissa;
+  wire                when_FpuUnpackerPlugin_l243;
+  wire                when_FpuUnpackerPlugin_l251;
+  wire                FpuUnpack_RS1_normalizer_freezeIt;
   wire       [22:0]   FpuUnpack_RS2_f32_mantissa;
   wire       [7:0]    FpuUnpack_RS2_f32_exponent;
   wire                FpuUnpack_RS2_f32_sign;
@@ -4935,6 +5031,19 @@ module VexiiRiscv (
   wire       [1:0]    _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_mode;
   wire       [1:0]    _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_mode_1;
   reg        [1:0]    _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_mode_2;
+  wire                FpuUnpack_RS2_normalizer_unpackerSel;
+  wire                FpuUnpack_RS2_normalizer_valid;
+  reg                 FpuUnpack_RS2_normalizer_validReg;
+  wire                when_FpuUnpackerPlugin_l234_1;
+  reg                 FpuUnpack_RS2_normalizer_asked;
+  wire                when_FpuUnpackerPlugin_l235_1;
+  reg                 FpuUnpack_RS2_normalizer_served;
+  wire                when_FpuUnpackerPlugin_l236_1;
+  reg        [8:0]    FpuUnpack_RS2_normalizer_exponent;
+  reg        [22:0]   FpuUnpack_RS2_normalizer_mantissa;
+  wire                when_FpuUnpackerPlugin_l243_1;
+  wire                when_FpuUnpackerPlugin_l251_1;
+  wire                FpuUnpack_RS2_normalizer_freezeIt;
   wire       [22:0]   FpuUnpack_RS3_f32_mantissa;
   wire       [7:0]    FpuUnpack_RS3_f32_exponent;
   wire                FpuUnpack_RS3_f32_sign;
@@ -4946,6 +5055,19 @@ module VexiiRiscv (
   wire       [1:0]    _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_mode;
   wire       [1:0]    _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_mode_1;
   reg        [1:0]    _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_mode_2;
+  wire                FpuUnpack_RS3_normalizer_unpackerSel;
+  wire                FpuUnpack_RS3_normalizer_valid;
+  reg                 FpuUnpack_RS3_normalizer_validReg;
+  wire                when_FpuUnpackerPlugin_l234_2;
+  reg                 FpuUnpack_RS3_normalizer_asked;
+  wire                when_FpuUnpackerPlugin_l235_2;
+  reg                 FpuUnpack_RS3_normalizer_served;
+  wire                when_FpuUnpackerPlugin_l236_2;
+  reg        [8:0]    FpuUnpack_RS3_normalizer_exponent;
+  reg        [22:0]   FpuUnpack_RS3_normalizer_mantissa;
+  wire                when_FpuUnpackerPlugin_l243_2;
+  wire                when_FpuUnpackerPlugin_l251_2;
+  wire                FpuUnpack_RS3_normalizer_freezeIt;
   wire                FpuUnpackerPlugin_logic_unpackDone;
   wire                FpuUnpackerPlugin_logic_onCvt_rs1Zero;
   reg                 FpuUnpackerPlugin_logic_onCvt_asked;
@@ -5029,23 +5151,23 @@ module VexiiRiscv (
   wire                when_FpuCmpPlugin_l160;
   wire       [8:0]    _zz_when_UInt_l119;
   reg        [5:0]    _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShift_lane0;
-  wire                when_UInt_l119_1;
-  wire       [33:0]   _zz_when_Utils_l1411_8;
-  wire       [3:0]    _zz_when_Utils_l1411_9;
+  wire                when_UInt_l119_2;
+  wire       [33:0]   _zz_when_Utils_l1411_13;
+  wire       [3:0]    _zz_when_Utils_l1411_14;
   reg                 _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_1;
-  wire                when_Utils_l1411_5;
-  wire                when_Utils_l1411_6;
-  wire                when_Utils_l1411_7;
-  wire                when_Utils_l1411_8;
-  wire                FpuF2iPlugin_logic_onShift_signed;
-  wire       [5:0]    _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6;
-  reg                 _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0;
-  wire                when_Utils_l1411_9;
   wire                when_Utils_l1411_10;
   wire                when_Utils_l1411_11;
   wire                when_Utils_l1411_12;
   wire                when_Utils_l1411_13;
+  wire                FpuF2iPlugin_logic_onShift_signed;
+  wire       [5:0]    _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6;
+  reg                 _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0;
   wire                when_Utils_l1411_14;
+  wire                when_Utils_l1411_15;
+  wire                when_Utils_l1411_16;
+  wire                when_Utils_l1411_17;
+  wire                when_Utils_l1411_18;
+  wire                when_Utils_l1411_19;
   wire       [31:0]   FpuF2iPlugin_logic_onShift_high;
   wire       [1:0]    FpuF2iPlugin_logic_onShift_low;
   wire       [31:0]   FpuF2iPlugin_logic_onShift_unsigned;
@@ -6134,7 +6256,7 @@ module VexiiRiscv (
       zz_FetchL1Plugin_logic_trapPort_payload_arg[2] = 1'b0;
     end
   endfunction
-  wire [2:0] _zz_49;
+  wire [2:0] _zz_50;
 
   assign _zz_when = (! FetchL1Plugin_logic_refill_slots_0_valid);
   assign _zz_early0_IntAluPlugin_logic_alu_result = (early0_IntAluPlugin_logic_alu_bitwise | _zz_early0_IntAluPlugin_logic_alu_result_1);
@@ -6227,11 +6349,11 @@ module VexiiRiscv (
   assign _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissaUnshifted_1 = {1'd0, _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissaUnshifted_2};
   assign _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissaUnshifted_3 = ({2'd0,FpuAddSharedPlugin_logic_pip_node_1_inserter_rs2_mantissa} <<< 2'd2);
   assign _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissaUnshifted_4 = ({25'd0,1'b1} <<< 5'd25);
-  assign _zz__zz_when_Utils_l1411_6 = (_zz_when_Utils_l1411_7 >>> 1'b1);
-  assign _zz__zz_when_Utils_l1411_5 = (_zz_when_Utils_l1411_6 >>> 2'b10);
-  assign _zz__zz_when_Utils_l1411_4 = (_zz_when_Utils_l1411_5 >>> 3'b100);
-  assign _zz__zz_when_Utils_l1411_3 = (_zz_when_Utils_l1411_4 >>> 4'b1000);
-  assign _zz__zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter = (_zz_when_Utils_l1411_3 >>> 5'h10);
+  assign _zz__zz_when_Utils_l1411_10 = (_zz_when_Utils_l1411_11 >>> 1'b1);
+  assign _zz__zz_when_Utils_l1411_9 = (_zz_when_Utils_l1411_10 >>> 2'b10);
+  assign _zz__zz_when_Utils_l1411_8 = (_zz_when_Utils_l1411_9 >>> 3'b100);
+  assign _zz__zz_when_Utils_l1411_7 = (_zz_when_Utils_l1411_8 >>> 4'b1000);
+  assign _zz__zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter = (_zz_when_Utils_l1411_7 >>> 5'h10);
   assign _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter_3 = _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter_1;
   assign _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter_2 = {27'd0, _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter_3};
   assign _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_xyExponent = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_absRs1Bigger ? FpuAddSharedPlugin_logic_pip_node_1_inserter_rs1_exponent : _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_xyExponent_1);
@@ -6273,7 +6395,6 @@ module VexiiRiscv (
   assign _zz_FpuAddSharedPlugin_logic_pip_node_4_inserter_rs1_exponent = FpuAddSharedPlugin_logic_pip_node_3_inserter_rs1_exponent;
   assign _zz_FpuAddSharedPlugin_logic_pip_node_4_inserter_rs2_exponent = FpuAddSharedPlugin_logic_pip_node_3_inserter_rs2_exponent;
   assign _zz_FpuAddSharedPlugin_logic_pip_node_4_adder_shifter_xyExponent = FpuAddSharedPlugin_logic_pip_node_3_adder_shifter_xyExponent;
-  assign _zz_when_1 = 1'b1;
   assign _zz_execute_ctrl1_down_MUL_SRC1_lane0 = {(execute_ctrl1_down_RsUnsignedPlugin_RS1_SIGNED_lane0 && execute_ctrl1_up_integer_RS1_lane0[31]),execute_ctrl1_up_integer_RS1_lane0};
   assign _zz_execute_ctrl1_down_MUL_SRC2_lane0 = {(execute_ctrl1_down_RsUnsignedPlugin_RS2_SIGNED_lane0 && execute_ctrl1_up_integer_RS2_lane0[31]),execute_ctrl1_up_integer_RS2_lane0};
   assign _zz_execute_ctrl1_down_early0_MulPlugin_logic_mul_VALUES_1_lane0_1 = ($signed(_zz_execute_ctrl1_down_early0_MulPlugin_logic_mul_VALUES_1_lane0_2) * $signed(_zz_execute_ctrl1_down_early0_MulPlugin_logic_mul_VALUES_1_lane0_3));
@@ -6335,10 +6456,25 @@ module VexiiRiscv (
   assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_VALUE_exponent = _zz_FpuPackerPlugin_logic_pip_node_0_s0_VALUE_exponent_1[9 : 0];
   assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_VALUE_exponent_1 = _zz_FpuPackerPlugin_logic_pip_node_0_s0_VALUE_quiet_1[13 : 4];
   assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_VALUE_mantissa = _zz_FpuPackerPlugin_logic_pip_node_0_s0_VALUE_quiet_1[38 : 14];
-  assign _zz_43 = (_zz_44 + _zz_46);
-  assign _zz_48 = FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[3];
-  assign _zz_47 = {2'd0, _zz_48};
+  assign _zz_44 = (_zz_45 + _zz_47);
+  assign _zz_49 = FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[3];
+  assign _zz_48 = {2'd0, _zz_49};
   assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_EXP_SUBNORMAL = 8'h81;
+  assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE = FpuPackerPlugin_logic_pip_node_0_s0_VALUE_exponent;
+  assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE_2 = FpuPackerPlugin_logic_pip_node_0_s0_EXP_SUBNORMAL;
+  assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE_1 = {{2{_zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE_2[7]}}, _zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE_2};
+  assign _zz__zz_when_AFix_l1203_1_1 = ($signed(_zz__zz_when_AFix_l1203_1_2) - $signed(_zz__zz_when_AFix_l1203_1_4));
+  assign _zz__zz_when_AFix_l1203_1_3 = FpuPackerPlugin_logic_pip_node_1_s0_EXP_SUBNORMAL;
+  assign _zz__zz_when_AFix_l1203_1_2 = {{2{_zz__zz_when_AFix_l1203_1_3[7]}}, _zz__zz_when_AFix_l1203_1_3};
+  assign _zz__zz_when_AFix_l1203_1_4 = FpuPackerPlugin_logic_pip_node_1_s0_VALUE_exponent;
+  assign _zz__zz_when_Utils_l1411_6 = (_zz_when_Utils_l1411_12 >>> 1'b1);
+  assign _zz__zz_when_Utils_l1411_5 = (_zz_when_Utils_l1411_6 >>> 2'b10);
+  assign _zz__zz_when_Utils_l1411_4 = (_zz_when_Utils_l1411_5 >>> 3'b100);
+  assign _zz__zz_when_Utils_l1411_3 = (_zz_when_Utils_l1411_4 >>> 4'b1000);
+  assign _zz__zz_FpuPackerPlugin_logic_s1_subnormal_manShifter = (_zz_when_Utils_l1411_3 >>> 5'h10);
+  assign _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_2 = (_zz_FpuPackerPlugin_logic_s1_subnormal_manShifter | _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_3);
+  assign _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_4 = _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_1;
+  assign _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_3 = {25'd0, _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_4};
   assign _zz_FpuPackerPlugin_logic_pip_node_1_s1_roundAdjusted_1 = 1'b0;
   assign _zz_FpuPackerPlugin_logic_pip_node_1_s1_roundAdjusted = {1'd0, _zz_FpuPackerPlugin_logic_pip_node_1_s1_roundAdjusted_1};
   assign _zz_FpuPackerPlugin_logic_s1_manIncrWithCarry = (FpuPackerPlugin_logic_pip_node_1_s1_MAN_SHIFTED >>> 2'd2);
@@ -6352,19 +6488,24 @@ module VexiiRiscv (
   assign _zz_FpuPackerPlugin_logic_pip_node_1_s1_EXP_RESULT = (FpuPackerPlugin_logic_pip_node_1_s1_ROUNDING_INCR ? FpuPackerPlugin_logic_pip_node_1_s1_EXP_INCR : _zz_FpuPackerPlugin_logic_pip_node_1_s1_EXP_RESULT_1);
   assign _zz_FpuPackerPlugin_logic_pip_node_1_s1_EXP_RESULT_1 = FpuPackerPlugin_logic_pip_node_1_s0_VALUE_exponent;
   assign _zz_FpuPackerPlugin_logic_pip_node_1_s1_MAN_RESULT = (FpuPackerPlugin_logic_pip_node_1_s1_MAN_SHIFTED >>> 2'd2);
+  assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL = _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_1;
+  assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_1 = ($signed(_zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_2) - $signed(_zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_4));
+  assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_3 = FpuPackerPlugin_logic_pip_node_2_s0_EXP_SUBNORMAL;
+  assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_2 = {{2{_zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_3[7]}}, _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_3};
+  assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL_4 = FpuPackerPlugin_logic_pip_node_2_s1_EXP_RESULT;
   assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP = ((! FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL) ? _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_1 : 10'h0);
   assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_1 = ($signed(_zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_2) - $signed(_zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_3));
   assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_2 = FpuPackerPlugin_logic_pip_node_2_s1_EXP_RESULT;
   assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_4 = FpuPackerPlugin_logic_pip_node_2_s0_EXP_SUBNORMAL;
   assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_3 = {{2{_zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_4[7]}}, _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_4};
   assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_MAX = 8'h7f;
-  assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_MIN = 8'h81;
+  assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_MIN = 9'h169;
   assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_OVERFLOW_1 = FpuPackerPlugin_logic_pip_node_2_s2_EXP_MAX;
   assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_OVERFLOW = {{2{_zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_OVERFLOW_1[7]}}, _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_OVERFLOW_1};
   assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_OVERFLOW_2 = FpuPackerPlugin_logic_pip_node_2_s1_EXP_RESULT;
   assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW = FpuPackerPlugin_logic_pip_node_2_s1_EXP_RESULT;
   assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW_2 = FpuPackerPlugin_logic_pip_node_2_s2_EXP_MIN;
-  assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW_1 = {{2{_zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW_2[7]}}, _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW_2};
+  assign _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW_1 = {{1{_zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW_2[8]}}, _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW_2};
   assign _zz_FpuPackerPlugin_logic_pip_node_1_s0_VALUE_exponent = FpuPackerPlugin_logic_pip_node_0_s0_VALUE_exponent;
   assign _zz_FpuPackerPlugin_logic_pip_node_1_s0_EXP_SUBNORMAL = FpuPackerPlugin_logic_pip_node_0_s0_EXP_SUBNORMAL;
   assign _zz_FpuPackerPlugin_logic_pip_node_2_s0_VALUE_exponent = FpuPackerPlugin_logic_pip_node_1_s0_VALUE_exponent;
@@ -6394,12 +6535,24 @@ module VexiiRiscv (
   assign _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_exponent = (FpuUnpack_RS1_f32_exponent - 8'h7f);
   assign _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent_1 = execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_exponent;
   assign _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent = {{1{_zz_execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent_1[7]}}, _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent_1};
+  assign _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent_2 = FpuUnpack_RS1_normalizer_exponent;
+  assign _zz_FpuUnpack_RS1_normalizer_exponent = ($signed(FpuUnpack_RS1_recodedExpSub) - $signed(_zz_FpuUnpack_RS1_normalizer_exponent_1));
+  assign _zz_FpuUnpack_RS1_normalizer_exponent_2 = {1'b0,FpuUnpackerPlugin_logic_unpacker_results_0_payload_shift};
+  assign _zz_FpuUnpack_RS1_normalizer_exponent_1 = {{2{_zz_FpuUnpack_RS1_normalizer_exponent_2[6]}}, _zz_FpuUnpack_RS1_normalizer_exponent_2};
   assign _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_exponent = (FpuUnpack_RS2_f32_exponent - 8'h7f);
   assign _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent_1 = execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_exponent;
   assign _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent = {{1{_zz_execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent_1[7]}}, _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent_1};
+  assign _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent_2 = FpuUnpack_RS2_normalizer_exponent;
+  assign _zz_FpuUnpack_RS2_normalizer_exponent = ($signed(FpuUnpack_RS2_recodedExpSub) - $signed(_zz_FpuUnpack_RS2_normalizer_exponent_1));
+  assign _zz_FpuUnpack_RS2_normalizer_exponent_2 = {1'b0,FpuUnpackerPlugin_logic_unpacker_results_0_payload_shift};
+  assign _zz_FpuUnpack_RS2_normalizer_exponent_1 = {{2{_zz_FpuUnpack_RS2_normalizer_exponent_2[6]}}, _zz_FpuUnpack_RS2_normalizer_exponent_2};
   assign _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_exponent = (FpuUnpack_RS3_f32_exponent - 8'h7f);
   assign _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent_1 = execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_exponent;
   assign _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent = {{1{_zz_execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent_1[7]}}, _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent_1};
+  assign _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent_2 = FpuUnpack_RS3_normalizer_exponent;
+  assign _zz_FpuUnpack_RS3_normalizer_exponent = ($signed(FpuUnpack_RS3_recodedExpSub) - $signed(_zz_FpuUnpack_RS3_normalizer_exponent_1));
+  assign _zz_FpuUnpack_RS3_normalizer_exponent_2 = {1'b0,FpuUnpackerPlugin_logic_unpacker_results_0_payload_shift};
+  assign _zz_FpuUnpack_RS3_normalizer_exponent_1 = {{2{_zz_FpuUnpack_RS3_normalizer_exponent_2[6]}}, _zz_FpuUnpack_RS3_normalizer_exponent_2};
   assign _zz_FpuUnpackerPlugin_logic_packPort_cmd_value_exponent = (6'h20 - FpuUnpackerPlugin_logic_onCvt_fsmResult_shift);
   assign _zz_decode_ctrls_1_down_AguPlugin_CLEAN_0 = _zz_decode_ctrls_1_down_AguPlugin_CLEAN_0_1[0];
   assign _zz_decode_ctrls_1_down_AguPlugin_CLEAN_0_1 = (|{((decode_ctrls_1_down_Decode_INSTRUCTION_0 & 32'h00102048) == 32'h00102008),((decode_ctrls_1_down_Decode_INSTRUCTION_0 & 32'h00202048) == 32'h00202008)});
@@ -6451,7 +6604,7 @@ module VexiiRiscv (
   assign _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShiftFull_lane0_3 = {1'b0,5'h1f};
   assign _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShiftFull_lane0_2 = {{3{_zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShiftFull_lane0_3[5]}}, _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShiftFull_lane0_3};
   assign _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShiftFull_lane0_4 = execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent;
-  assign _zz__zz_when_Utils_l1411_2 = (_zz_when_Utils_l1411_8 >>> 1'b1);
+  assign _zz__zz_when_Utils_l1411_2 = (_zz_when_Utils_l1411_13 >>> 1'b1);
   assign _zz__zz_when_Utils_l1411_1 = (_zz_when_Utils_l1411_2 >>> 2'b10);
   assign _zz__zz_when_Utils_l1411 = (_zz_when_Utils_l1411_1 >>> 3'b100);
   assign _zz__zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0 = (_zz_when_Utils_l1411 >>> 4'b1000);
@@ -6809,13 +6962,13 @@ module VexiiRiscv (
   assign _zz_early0_ZbaPlugin_logic_execute_sh_6 = {_zz_early0_ZbaPlugin_logic_execute_sh_4,_zz_early0_ZbaPlugin_logic_execute_sh_3};
   assign _zz_execute_ctrl2_down_LsuL1Plugin_logic_BANKS_MUXES_lane0_0_1 = execute_ctrl2_down_LsuL1_MIXED_ADDRESS_lane0[2 : 2];
   assign _zz_execute_ctrl2_down_LsuL1Plugin_logic_BANKS_MUXES_lane0_1_1 = execute_ctrl2_down_LsuL1_MIXED_ADDRESS_lane0[2 : 2];
-  assign _zz_38 = {_zz_execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0_1,_zz_execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0};
-  assign _zz_40 = {_zz_18[2],_zz_18[1],_zz_18[0]};
+  assign _zz_39 = {_zz_execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0_1,_zz_execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0};
+  assign _zz_41 = {_zz_18[2],_zz_18[1],_zz_18[0]};
   assign _zz_fetch_logic_ctrls_1_down_FetchL1Plugin_logic_BANKS_MUXES_0_1 = fetch_logic_ctrls_1_down_Fetch_WORD_PC[2 : 2];
-  assign _zz_42 = {FpuAddSharedPlugin_logic_pip_node_0_inserter_GROUP_OH[1],FpuAddSharedPlugin_logic_pip_node_0_inserter_GROUP_OH[0]};
+  assign _zz_43 = {FpuAddSharedPlugin_logic_pip_node_0_inserter_GROUP_OH[1],FpuAddSharedPlugin_logic_pip_node_0_inserter_GROUP_OH[0]};
   assign _zz_LsuPlugin_logic_onCtrl_loadData_shifted_1 = execute_ctrl3_down_LsuL1_MIXED_ADDRESS_lane0[1 : 0];
   assign _zz_LsuPlugin_logic_onCtrl_loadData_shifted_3 = execute_ctrl3_down_LsuL1_MIXED_ADDRESS_lane0[1 : 1];
-  assign _zz_45 = {FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[2],FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[1],FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[0]};
+  assign _zz_46 = {FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[2],FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[1],FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[0]};
   assign _zz_WhiteboxerPlugin_logic_perf_candidatesCount_1 = DispatchPlugin_logic_candidates_0_ctx_valid;
   assign _zz_WhiteboxerPlugin_logic_perf_dispatchFeedCount_1 = decode_ctrls_1_up_LANE_SEL_0;
   assign _zz_early0_BarrelShifterPlugin_logic_shift_reversed_1 = execute_ctrl1_down_early0_SrcPlugin_SRC1_lane0[9];
@@ -7301,10 +7454,14 @@ module VexiiRiscv (
     .io_inputs_0_valid        (FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_valid             ), //i
     .io_inputs_0_ready        (FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_ready             ), //o
     .io_inputs_0_payload_data (FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_payload_data[31:0]), //i
+    .io_inputs_1_valid        (FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_1_valid             ), //i
+    .io_inputs_1_ready        (FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_1_ready             ), //o
+    .io_inputs_1_payload_data (FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_1_payload_data[31:0]), //i
     .io_output_valid          (FpuUnpackerPlugin_logic_unpacker_arbiter_io_output_valid               ), //o
     .io_output_ready          (1'b1                                                                   ), //i
     .io_output_payload_data   (FpuUnpackerPlugin_logic_unpacker_arbiter_io_output_payload_data[31:0]  ), //o
-    .io_chosenOH              (FpuUnpackerPlugin_logic_unpacker_arbiter_io_chosenOH                   )  //o
+    .io_chosen                (FpuUnpackerPlugin_logic_unpacker_arbiter_io_chosen                     ), //o
+    .io_chosenOH              (FpuUnpackerPlugin_logic_unpacker_arbiter_io_chosenOH[1:0]              )  //o
   );
   DivRadix early0_DivPlugin_logic_processing_div (
     .io_flush                  (execute_ctrl1_down_isReady                                          ), //i
@@ -7473,24 +7630,24 @@ module VexiiRiscv (
   end
 
   always @(*) begin
-    case(_zz_38)
-      2'b00 : _zz_37 = 2'b00;
-      2'b01 : _zz_37 = 2'b01;
-      2'b10 : _zz_37 = 2'b01;
-      default : _zz_37 = 2'b10;
+    case(_zz_39)
+      2'b00 : _zz_38 = 2'b00;
+      2'b01 : _zz_38 = 2'b01;
+      2'b10 : _zz_38 = 2'b01;
+      default : _zz_38 = 2'b10;
     endcase
   end
 
   always @(*) begin
-    case(_zz_40)
-      3'b000 : _zz_39 = 2'b00;
-      3'b001 : _zz_39 = 2'b01;
-      3'b010 : _zz_39 = 2'b01;
-      3'b011 : _zz_39 = 2'b10;
-      3'b100 : _zz_39 = 2'b01;
-      3'b101 : _zz_39 = 2'b10;
-      3'b110 : _zz_39 = 2'b10;
-      default : _zz_39 = 2'b11;
+    case(_zz_41)
+      3'b000 : _zz_40 = 2'b00;
+      3'b001 : _zz_40 = 2'b01;
+      3'b010 : _zz_40 = 2'b01;
+      3'b011 : _zz_40 = 2'b10;
+      3'b100 : _zz_40 = 2'b01;
+      3'b101 : _zz_40 = 2'b10;
+      3'b110 : _zz_40 = 2'b10;
+      default : _zz_40 = 2'b11;
     endcase
   end
 
@@ -7529,11 +7686,11 @@ module VexiiRiscv (
   end
 
   always @(*) begin
-    case(_zz_42)
-      2'b00 : _zz_41 = 2'b00;
-      2'b01 : _zz_41 = 2'b01;
-      2'b10 : _zz_41 = 2'b01;
-      default : _zz_41 = 2'b10;
+    case(_zz_43)
+      2'b00 : _zz_42 = 2'b00;
+      2'b01 : _zz_42 = 2'b01;
+      2'b10 : _zz_42 = 2'b01;
+      default : _zz_42 = 2'b10;
     endcase
   end
 
@@ -7554,28 +7711,28 @@ module VexiiRiscv (
   end
 
   always @(*) begin
-    case(_zz_45)
-      3'b000 : _zz_44 = _zz_27;
-      3'b001 : _zz_44 = _zz_28;
-      3'b010 : _zz_44 = _zz_29;
-      3'b011 : _zz_44 = _zz_30;
-      3'b100 : _zz_44 = _zz_31;
-      3'b101 : _zz_44 = _zz_32;
-      3'b110 : _zz_44 = _zz_33;
-      default : _zz_44 = _zz_34;
+    case(_zz_46)
+      3'b000 : _zz_45 = _zz_28;
+      3'b001 : _zz_45 = _zz_29;
+      3'b010 : _zz_45 = _zz_30;
+      3'b011 : _zz_45 = _zz_31;
+      3'b100 : _zz_45 = _zz_32;
+      3'b101 : _zz_45 = _zz_33;
+      3'b110 : _zz_45 = _zz_34;
+      default : _zz_45 = _zz_35;
     endcase
   end
 
   always @(*) begin
-    case(_zz_47)
-      3'b000 : _zz_46 = _zz_27;
-      3'b001 : _zz_46 = _zz_28;
-      3'b010 : _zz_46 = _zz_29;
-      3'b011 : _zz_46 = _zz_30;
-      3'b100 : _zz_46 = _zz_31;
-      3'b101 : _zz_46 = _zz_32;
-      3'b110 : _zz_46 = _zz_33;
-      default : _zz_46 = _zz_34;
+    case(_zz_48)
+      3'b000 : _zz_47 = _zz_28;
+      3'b001 : _zz_47 = _zz_29;
+      3'b010 : _zz_47 = _zz_30;
+      3'b011 : _zz_47 = _zz_31;
+      3'b100 : _zz_47 = _zz_32;
+      3'b101 : _zz_47 = _zz_33;
+      3'b110 : _zz_47 = _zz_34;
+      default : _zz_47 = _zz_35;
     endcase
   end
 
@@ -9222,22 +9379,22 @@ module VexiiRiscv (
 
   always @(*) begin
     _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0 = _zz_when_Utils_l1411;
-    _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0 = (_zz_when_Utils_l1411_9[3] ? _zz__zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0 : _zz_when_Utils_l1411);
+    _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0 = (_zz_when_Utils_l1411_14[3] ? _zz__zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0 : _zz_when_Utils_l1411);
   end
 
   always @(*) begin
     _zz_when_Utils_l1411 = _zz_when_Utils_l1411_1;
-    _zz_when_Utils_l1411 = (_zz_when_Utils_l1411_9[2] ? _zz__zz_when_Utils_l1411 : _zz_when_Utils_l1411_1);
+    _zz_when_Utils_l1411 = (_zz_when_Utils_l1411_14[2] ? _zz__zz_when_Utils_l1411 : _zz_when_Utils_l1411_1);
   end
 
   always @(*) begin
     _zz_when_Utils_l1411_1 = _zz_when_Utils_l1411_2;
-    _zz_when_Utils_l1411_1 = (_zz_when_Utils_l1411_9[1] ? _zz__zz_when_Utils_l1411_1 : _zz_when_Utils_l1411_2);
+    _zz_when_Utils_l1411_1 = (_zz_when_Utils_l1411_14[1] ? _zz__zz_when_Utils_l1411_1 : _zz_when_Utils_l1411_2);
   end
 
   always @(*) begin
-    _zz_when_Utils_l1411_2 = _zz_when_Utils_l1411_8;
-    _zz_when_Utils_l1411_2 = (_zz_when_Utils_l1411_9[0] ? _zz__zz_when_Utils_l1411_2 : _zz_when_Utils_l1411_8);
+    _zz_when_Utils_l1411_2 = _zz_when_Utils_l1411_13;
+    _zz_when_Utils_l1411_2 = (_zz_when_Utils_l1411_14[0] ? _zz__zz_when_Utils_l1411_2 : _zz_when_Utils_l1411_13);
   end
 
   assign execute_ctrl10_down_lane0_float_WriteBackPlugin_logic_DATA_lane0 = execute_ctrl10_lane0_float_WriteBackPlugin_logic_DATA_lane0_bypass;
@@ -9281,6 +9438,31 @@ module VexiiRiscv (
     if(when_BranchPlugin_l252) begin
       execute_ctrl2_TRAP_lane0_bypass = 1'b1;
     end
+  end
+
+  always @(*) begin
+    _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter = _zz_when_Utils_l1411_3;
+    _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter = (FpuPackerPlugin_logic_s1_subnormal_manShift[4] ? _zz__zz_FpuPackerPlugin_logic_s1_subnormal_manShifter : _zz_when_Utils_l1411_3);
+  end
+
+  always @(*) begin
+    _zz_when_Utils_l1411_3 = _zz_when_Utils_l1411_4;
+    _zz_when_Utils_l1411_3 = (FpuPackerPlugin_logic_s1_subnormal_manShift[3] ? _zz__zz_when_Utils_l1411_3 : _zz_when_Utils_l1411_4);
+  end
+
+  always @(*) begin
+    _zz_when_Utils_l1411_4 = _zz_when_Utils_l1411_5;
+    _zz_when_Utils_l1411_4 = (FpuPackerPlugin_logic_s1_subnormal_manShift[2] ? _zz__zz_when_Utils_l1411_4 : _zz_when_Utils_l1411_5);
+  end
+
+  always @(*) begin
+    _zz_when_Utils_l1411_5 = _zz_when_Utils_l1411_6;
+    _zz_when_Utils_l1411_5 = (FpuPackerPlugin_logic_s1_subnormal_manShift[1] ? _zz__zz_when_Utils_l1411_5 : _zz_when_Utils_l1411_6);
+  end
+
+  always @(*) begin
+    _zz_when_Utils_l1411_6 = _zz_when_Utils_l1411_12;
+    _zz_when_Utils_l1411_6 = (FpuPackerPlugin_logic_s1_subnormal_manShift[0] ? _zz__zz_when_Utils_l1411_6 : _zz_when_Utils_l1411_12);
   end
 
   assign execute_ctrl1_down_COMMIT_lane0 = execute_ctrl1_COMMIT_lane0_bypass;
@@ -9395,28 +9577,28 @@ module VexiiRiscv (
   end
 
   always @(*) begin
-    _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter = _zz_when_Utils_l1411_3;
-    _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[4] ? _zz__zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter : _zz_when_Utils_l1411_3);
+    _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter = _zz_when_Utils_l1411_7;
+    _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[4] ? _zz__zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter : _zz_when_Utils_l1411_7);
   end
 
   always @(*) begin
-    _zz_when_Utils_l1411_3 = _zz_when_Utils_l1411_4;
-    _zz_when_Utils_l1411_3 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[3] ? _zz__zz_when_Utils_l1411_3 : _zz_when_Utils_l1411_4);
+    _zz_when_Utils_l1411_7 = _zz_when_Utils_l1411_8;
+    _zz_when_Utils_l1411_7 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[3] ? _zz__zz_when_Utils_l1411_7 : _zz_when_Utils_l1411_8);
   end
 
   always @(*) begin
-    _zz_when_Utils_l1411_4 = _zz_when_Utils_l1411_5;
-    _zz_when_Utils_l1411_4 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[2] ? _zz__zz_when_Utils_l1411_4 : _zz_when_Utils_l1411_5);
+    _zz_when_Utils_l1411_8 = _zz_when_Utils_l1411_9;
+    _zz_when_Utils_l1411_8 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[2] ? _zz__zz_when_Utils_l1411_8 : _zz_when_Utils_l1411_9);
   end
 
   always @(*) begin
-    _zz_when_Utils_l1411_5 = _zz_when_Utils_l1411_6;
-    _zz_when_Utils_l1411_5 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[1] ? _zz__zz_when_Utils_l1411_5 : _zz_when_Utils_l1411_6);
+    _zz_when_Utils_l1411_9 = _zz_when_Utils_l1411_10;
+    _zz_when_Utils_l1411_9 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[1] ? _zz__zz_when_Utils_l1411_9 : _zz_when_Utils_l1411_10);
   end
 
   always @(*) begin
-    _zz_when_Utils_l1411_6 = _zz_when_Utils_l1411_7;
-    _zz_when_Utils_l1411_6 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[0] ? _zz__zz_when_Utils_l1411_6 : _zz_when_Utils_l1411_7);
+    _zz_when_Utils_l1411_10 = _zz_when_Utils_l1411_11;
+    _zz_when_Utils_l1411_10 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[0] ? _zz__zz_when_Utils_l1411_10 : _zz_when_Utils_l1411_11);
   end
 
   always @(*) begin
@@ -10777,8 +10959,8 @@ module VexiiRiscv (
     end
   end
 
-  assign _zz_49 = zz_FetchL1Plugin_logic_trapPort_payload_arg(1'b0);
-  always @(*) FetchL1Plugin_logic_trapPort_payload_arg = _zz_49;
+  assign _zz_50 = zz_FetchL1Plugin_logic_trapPort_payload_arg(1'b0);
+  always @(*) FetchL1Plugin_logic_trapPort_payload_arg = _zz_50;
   always @(*) begin
     FetchL1Plugin_logic_ctrl_allowRefill = ((! fetch_logic_ctrls_2_down_FetchL1Plugin_logic_WAYS_HIT) && (! fetch_logic_ctrls_2_down_FetchL1Plugin_logic_HAZARD));
     if(when_FetchL1Plugin_l552) begin
@@ -11154,7 +11336,7 @@ module VexiiRiscv (
   assign FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_xySign = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_absRs1Bigger ? FpuAddSharedPlugin_logic_pip_node_1_inserter_rs1_sign : FpuAddSharedPlugin_logic_pip_node_1_inserter_rs2_sign);
   assign FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_xMantissa = _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_xMantissa;
   assign FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissaUnshifted = _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissaUnshifted;
-  assign _zz_when_Utils_l1411_7 = {FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissaUnshifted,1'b0,1'b0};
+  assign _zz_when_Utils_l1411_11 = {FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissaUnshifted,1'b0,1'b0};
   always @(*) begin
     _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter_1 = 1'b0;
     if(when_Utils_l1411) begin
@@ -11174,11 +11356,11 @@ module VexiiRiscv (
     end
   end
 
-  assign when_Utils_l1411 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[0] && (_zz_when_Utils_l1411_7[0 : 0] != 1'b0));
-  assign when_Utils_l1411_1 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[1] && (_zz_when_Utils_l1411_6[1 : 0] != 2'b00));
-  assign when_Utils_l1411_2 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[2] && (_zz_when_Utils_l1411_5[3 : 0] != 4'b0000));
-  assign when_Utils_l1411_3 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[3] && (_zz_when_Utils_l1411_4[7 : 0] != 8'h0));
-  assign when_Utils_l1411_4 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[4] && (_zz_when_Utils_l1411_3[15 : 0] != 16'h0));
+  assign when_Utils_l1411 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[0] && (_zz_when_Utils_l1411_11[0 : 0] != 1'b0));
+  assign when_Utils_l1411_1 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[1] && (_zz_when_Utils_l1411_10[1 : 0] != 2'b00));
+  assign when_Utils_l1411_2 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[2] && (_zz_when_Utils_l1411_9[3 : 0] != 4'b0000));
+  assign when_Utils_l1411_3 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[3] && (_zz_when_Utils_l1411_8[7 : 0] != 8'h0));
+  assign when_Utils_l1411_4 = (FpuAddSharedPlugin_logic_pip_node_1_adder_preShift_expDifAbsSat[4] && (_zz_when_Utils_l1411_7[15 : 0] != 16'h0));
   assign FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter = (_zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter | _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter_2);
   assign FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_yMantissa = FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_shifter[27 : 1];
   assign FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_xyExponent = _zz_FpuAddSharedPlugin_logic_pip_node_1_adder_shifter_xyExponent;
@@ -11386,6 +11568,7 @@ module VexiiRiscv (
   assign FpuAddSharedPlugin_logic_pip_node_3_isReady = FpuAddSharedPlugin_logic_pip_node_3_ready;
   assign FpuUnpackerPlugin_logic_unpacker_node_0_valid = FpuUnpackerPlugin_logic_unpacker_arbiter_io_output_valid;
   assign FpuUnpackerPlugin_logic_unpacker_node_0_input_args_data = FpuUnpackerPlugin_logic_unpacker_arbiter_io_output_payload_data;
+  assign FpuUnpackerPlugin_logic_unpacker_node_0_input_source = FpuUnpackerPlugin_logic_unpacker_arbiter_io_chosen;
   assign _zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy = ({1'd0,{FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[0],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[1],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[2],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[3],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[4],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[5],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[6],_zz__zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy,_zz__zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_1,FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[9],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[10],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[11],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[12],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[13],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[14],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[15],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[16],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[17],_zz__zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_3,_zz__zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_4,FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[20],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[21],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[22],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[23],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[24],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[25],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[26],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[27],FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data[28],_zz__zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_6,_zz__zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_7,_zz__zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_8}} <<< 1'd1);
   assign _zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_1 = _zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy[0];
   assign _zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_2 = _zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy[1];
@@ -11505,7 +11688,7 @@ module VexiiRiscv (
   always @(*) begin
     FpuUnpackerPlugin_logic_unpacker_results_0_valid = 1'b0;
     if(FpuUnpackerPlugin_logic_unpacker_node_2_isValid) begin
-      if(_zz_when_1[0]) begin
+      if(_zz_27[0]) begin
         FpuUnpackerPlugin_logic_unpacker_results_0_valid = 1'b1;
       end
     end
@@ -11513,6 +11696,44 @@ module VexiiRiscv (
 
   assign FpuUnpackerPlugin_logic_unpacker_results_0_payload_data = FpuUnpackerPlugin_logic_unpacker_logic_shifter;
   assign FpuUnpackerPlugin_logic_unpacker_results_0_payload_shift = FpuUnpackerPlugin_logic_unpacker_node_2_setup_shiftBy;
+  always @(*) begin
+    FpuUnpackerPlugin_logic_unpacker_results_1_valid = 1'b0;
+    if(FpuUnpackerPlugin_logic_unpacker_node_2_isValid) begin
+      if(_zz_27[1]) begin
+        FpuUnpackerPlugin_logic_unpacker_results_1_valid = 1'b1;
+      end
+    end
+  end
+
+  assign FpuUnpackerPlugin_logic_unpacker_results_1_payload_data = FpuUnpackerPlugin_logic_unpacker_logic_shifter;
+  assign FpuUnpackerPlugin_logic_unpacker_results_1_payload_shift = FpuUnpackerPlugin_logic_unpacker_node_2_setup_shiftBy;
+  assign _zz_27 = ({1'd0,1'b1} <<< FpuUnpackerPlugin_logic_unpacker_node_2_input_source);
+  always @(*) begin
+    FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_valid = 1'b0;
+    if(when_FpuUnpackerPlugin_l243) begin
+      FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_valid = 1'b1;
+    end
+    if(when_FpuUnpackerPlugin_l243_1) begin
+      FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_valid = 1'b1;
+    end
+    if(when_FpuUnpackerPlugin_l243_2) begin
+      FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_valid = 1'b1;
+    end
+  end
+
+  always @(*) begin
+    FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_payload_data = 32'bxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx;
+    if(when_FpuUnpackerPlugin_l243) begin
+      FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_payload_data = ({9'd0,execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_mantissa} <<< 4'd9);
+    end
+    if(when_FpuUnpackerPlugin_l243_1) begin
+      FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_payload_data = ({9'd0,execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_mantissa} <<< 4'd9);
+    end
+    if(when_FpuUnpackerPlugin_l243_2) begin
+      FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_payload_data = ({9'd0,execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_mantissa} <<< 4'd9);
+    end
+  end
+
   assign when_FpuUnpackerPlugin_l165 = (! execute_freeze_valid);
   always @(*) begin
     execute_ctrl1_down_MUL_SRC1_lane0 = _zz_execute_ctrl1_down_MUL_SRC1_lane0;
@@ -12341,14 +12562,14 @@ module VexiiRiscv (
   assign FpuPackerPlugin_logic_pip_node_0_s0_FLAGS_NV = _zz_FpuPackerPlugin_logic_pip_node_0_s0_FLAGS_NX[4];
   assign FpuPackerPlugin_logic_pip_node_0_Decode_UOP_ID = ((((_zz_FpuPackerPlugin_logic_pip_node_0_valid ? FpuUnpackerPlugin_logic_packPort_cmd_uopId : 16'h0) | (_zz_FpuPackerPlugin_logic_pip_node_0_valid_1 ? FpuMulPlugin_logic_packPort_cmd_uopId : 16'h0)) | ((_zz_FpuPackerPlugin_logic_pip_node_0_valid_2 ? FpuSqrtPlugin_logic_packPort_cmd_uopId : 16'h0) | (_zz_FpuPackerPlugin_logic_pip_node_0_valid_3 ? FpuDivPlugin_logic_packPort_cmd_uopId : 16'h0))) | (_zz_FpuPackerPlugin_logic_pip_node_0_valid_4 ? FpuAddSharedPlugin_logic_packPort_cmd_uopId : 16'h0));
   assign FpuPackerPlugin_logic_pip_node_0_valid = (|{_zz_FpuPackerPlugin_logic_pip_node_0_valid_4,_zz_FpuPackerPlugin_logic_pip_node_0_valid_3,_zz_FpuPackerPlugin_logic_pip_node_0_valid_2,_zz_FpuPackerPlugin_logic_pip_node_0_valid_1,_zz_FpuPackerPlugin_logic_pip_node_0_valid});
-  assign _zz_27 = 3'b000;
-  assign _zz_28 = 3'b001;
+  assign _zz_28 = 3'b000;
   assign _zz_29 = 3'b001;
-  assign _zz_30 = 3'b010;
-  assign _zz_31 = 3'b001;
-  assign _zz_32 = 3'b010;
+  assign _zz_30 = 3'b001;
+  assign _zz_31 = 3'b010;
+  assign _zz_32 = 3'b001;
   assign _zz_33 = 3'b010;
-  assign _zz_34 = 3'b011;
+  assign _zz_34 = 3'b010;
+  assign _zz_35 = 3'b011;
   always @(*) begin
     FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[0] = (|{FpuDivPlugin_logic_packPort_cmd_at[0],FpuSqrtPlugin_logic_packPort_cmd_at[0],FpuUnpackerPlugin_logic_packPort_cmd_at[0]});
     FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[1] = (|FpuMulPlugin_logic_packPort_cmd_at[0]);
@@ -12357,7 +12578,61 @@ module VexiiRiscv (
   end
 
   assign FpuPackerPlugin_logic_pip_node_0_s0_EXP_SUBNORMAL = _zz_FpuPackerPlugin_logic_pip_node_0_s0_EXP_SUBNORMAL;
-  assign FpuPackerPlugin_logic_pip_node_1_s1_MAN_SHIFTED = FpuPackerPlugin_logic_pip_node_1_s0_VALUE_mantissa;
+  assign FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE = (($signed(_zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE) <= $signed(_zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE_1)) && (FpuPackerPlugin_logic_pip_node_0_s0_VALUE_mode == FloatMode_NORMAL));
+  always @(*) begin
+    FpuPackerPlugin_logic_pip_node_1_s1_MAN_SHIFTED = FpuPackerPlugin_logic_pip_node_1_s0_VALUE_mantissa;
+    if(FpuPackerPlugin_logic_pip_node_1_s0_subnormal_ENABLE) begin
+      FpuPackerPlugin_logic_pip_node_1_s1_MAN_SHIFTED = FpuPackerPlugin_logic_s1_subnormal_manShifter;
+    end
+  end
+
+  assign _zz_when_AFix_l1203_1 = _zz__zz_when_AFix_l1203_1_1;
+  assign when_AFix_l1203_1 = _zz_when_AFix_l1203_1[9];
+  always @(*) begin
+    if(when_AFix_l1203_1) begin
+      _zz_FpuPackerPlugin_logic_pip_node_1_s1_subnormal_EXP_DIF_PLUS_ONE = 10'h0;
+    end else begin
+      _zz_FpuPackerPlugin_logic_pip_node_1_s1_subnormal_EXP_DIF_PLUS_ONE = _zz_when_AFix_l1203_1;
+    end
+  end
+
+  assign FpuPackerPlugin_logic_pip_node_1_s1_subnormal_EXP_DIF_PLUS_ONE = (_zz_FpuPackerPlugin_logic_pip_node_1_s1_subnormal_EXP_DIF_PLUS_ONE + 10'h001);
+  assign when_UInt_l119_1 = (|FpuPackerPlugin_logic_pip_node_1_s1_subnormal_EXP_DIF_PLUS_ONE[9 : 5]);
+  always @(*) begin
+    if(when_UInt_l119_1) begin
+      _zz_FpuPackerPlugin_logic_s1_subnormal_manShift = 5'h1f;
+    end else begin
+      _zz_FpuPackerPlugin_logic_s1_subnormal_manShift = FpuPackerPlugin_logic_pip_node_1_s1_subnormal_EXP_DIF_PLUS_ONE[4 : 0];
+    end
+  end
+
+  assign _zz_when_Utils_l1411_12 = {1'b1,FpuPackerPlugin_logic_pip_node_1_s0_VALUE_mantissa};
+  always @(*) begin
+    _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_1 = 1'b0;
+    if(when_Utils_l1411_5) begin
+      _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_1 = 1'b1;
+    end
+    if(when_Utils_l1411_6) begin
+      _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_1 = 1'b1;
+    end
+    if(when_Utils_l1411_7) begin
+      _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_1 = 1'b1;
+    end
+    if(when_Utils_l1411_8) begin
+      _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_1 = 1'b1;
+    end
+    if(when_Utils_l1411_9) begin
+      _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_1 = 1'b1;
+    end
+  end
+
+  assign when_Utils_l1411_5 = (FpuPackerPlugin_logic_s1_subnormal_manShift[0] && (_zz_when_Utils_l1411_12[0 : 0] != 1'b0));
+  assign when_Utils_l1411_6 = (FpuPackerPlugin_logic_s1_subnormal_manShift[1] && (_zz_when_Utils_l1411_6[1 : 0] != 2'b00));
+  assign when_Utils_l1411_7 = (FpuPackerPlugin_logic_s1_subnormal_manShift[2] && (_zz_when_Utils_l1411_5[3 : 0] != 4'b0000));
+  assign when_Utils_l1411_8 = (FpuPackerPlugin_logic_s1_subnormal_manShift[3] && (_zz_when_Utils_l1411_4[7 : 0] != 8'h0));
+  assign when_Utils_l1411_9 = (FpuPackerPlugin_logic_s1_subnormal_manShift[4] && (_zz_when_Utils_l1411_3[15 : 0] != 16'h0));
+  assign FpuPackerPlugin_logic_s1_subnormal_freezeIt = ((FpuPackerPlugin_logic_pip_node_1_isValid && FpuPackerPlugin_logic_pip_node_1_s0_subnormal_ENABLE) && (FpuPackerPlugin_logic_s1_subnormal_counter != 2'b10));
+  assign when_FpuPackerPlugin_l134 = (! execute_freeze_valid);
   assign FpuPackerPlugin_logic_pip_node_1_s1_roundAdjusted = (FpuPackerPlugin_logic_pip_node_1_s1_MAN_SHIFTED[1 : 0] | _zz_FpuPackerPlugin_logic_pip_node_1_s1_roundAdjusted);
   assign FpuPackerPlugin_logic_pip_node_1_s1_manLsb = FpuPackerPlugin_logic_pip_node_1_s1_MAN_SHIFTED[2];
   always @(*) begin
@@ -12388,7 +12663,7 @@ module VexiiRiscv (
   assign FpuPackerPlugin_logic_pip_node_1_s1_EXP_INCR = _zz_FpuPackerPlugin_logic_pip_node_1_s1_EXP_INCR;
   assign FpuPackerPlugin_logic_pip_node_1_s1_EXP_RESULT = _zz_FpuPackerPlugin_logic_pip_node_1_s1_EXP_RESULT;
   assign FpuPackerPlugin_logic_pip_node_1_s1_MAN_RESULT = (FpuPackerPlugin_logic_pip_node_1_s1_ROUNDING_INCR ? FpuPackerPlugin_logic_s1_MAN_INCR : _zz_FpuPackerPlugin_logic_pip_node_1_s1_MAN_RESULT);
-  assign FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL = 1'b0;
+  assign FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL = (! _zz_FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL[9]);
   assign FpuPackerPlugin_logic_pip_node_2_s2_EXP = _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP;
   assign FpuPackerPlugin_logic_pip_node_2_s2_EXP_MAX = _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_MAX;
   assign FpuPackerPlugin_logic_pip_node_2_s2_EXP_MIN = _zz_FpuPackerPlugin_logic_pip_node_2_s2_EXP_MIN;
@@ -12589,6 +12864,9 @@ module VexiiRiscv (
       FloatMode_NAN : begin
       end
       default : begin
+        if(when_FpuPackerPlugin_l208) begin
+          FpuPackerPlugin_logic_s2_nx = 1'b1;
+        end
         if(FpuPackerPlugin_logic_pip_node_2_s2_EXP_OVERFLOW) begin
           FpuPackerPlugin_logic_s2_nx = 1'b1;
         end else begin
@@ -12627,6 +12905,11 @@ module VexiiRiscv (
       FloatMode_NAN : begin
       end
       default : begin
+        if(when_FpuPackerPlugin_l208) begin
+          if(when_FpuPackerPlugin_l210) begin
+            FpuPackerPlugin_logic_s2_uf = 1'b1;
+          end
+        end
         if(!FpuPackerPlugin_logic_pip_node_2_s2_EXP_OVERFLOW) begin
           if(FpuPackerPlugin_logic_pip_node_2_s2_EXP_UNDERFLOW) begin
             FpuPackerPlugin_logic_s2_uf = 1'b1;
@@ -12636,6 +12919,8 @@ module VexiiRiscv (
     endcase
   end
 
+  assign when_FpuPackerPlugin_l208 = (FpuPackerPlugin_logic_pip_node_2_s1_roundAdjusted != 2'b00);
+  assign when_FpuPackerPlugin_l210 = (FpuPackerPlugin_logic_pip_node_2_s2_SUBNORMAL_FINAL || (FpuPackerPlugin_logic_pip_node_2_s0_subnormal_ENABLE && (! FpuPackerPlugin_logic_s2_tinyOverflow)));
   always @(*) begin
     case(FpuPackerPlugin_logic_pip_node_2_s0_ROUNDMODE)
       FpuRoundMode_RNE : begin
@@ -13299,8 +13584,40 @@ module VexiiRiscv (
   assign execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_mode = execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_mode;
   assign execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_quiet = execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_quiet;
   assign execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_sign = execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_sign;
-  assign execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent = _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent;
-  assign execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_mantissa = execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_mantissa;
+  always @(*) begin
+    execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent = _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent;
+    if(FpuUnpack_RS1_normalizer_asked) begin
+      execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent = _zz_execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_exponent_2;
+    end
+  end
+
+  always @(*) begin
+    execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_mantissa = execute_ctrl1_down_FpuUnpack_RS1_RS_PRE_NORM_lane0_mantissa;
+    if(FpuUnpack_RS1_normalizer_asked) begin
+      execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_mantissa = FpuUnpack_RS1_normalizer_mantissa;
+    end
+  end
+
+  assign FpuUnpack_RS1_normalizer_unpackerSel = (((execute_ctrl1_up_LANE_SEL_lane0 && execute_ctrl1_up_RS1_ENABLE_lane0) && (execute_ctrl1_down_RS1_RFID_lane0 == 1'b1)) && (! execute_ctrl1_up_TRAP_lane0));
+  assign FpuUnpack_RS1_normalizer_valid = (FpuUnpack_RS1_normalizer_unpackerSel && execute_ctrl1_down_FpuUnpack_RS1_IS_SUBNORMAL_lane0);
+  assign when_FpuUnpackerPlugin_l234 = (! execute_freeze_valid);
+  assign when_FpuUnpackerPlugin_l235 = ((FpuUnpackerPlugin_logic_onUnpack_fsmRequesters[0] && (! (|FpuUnpackerPlugin_logic_onUnpack_fsmRequesters[2 : 1]))) || execute_lane0_ctrls_1_upIsCancel);
+  assign when_FpuUnpackerPlugin_l236 = ((FpuUnpackerPlugin_logic_unpacker_results_0_valid && (&FpuUnpackerPlugin_logic_onUnpack_fsmServed[2 : 1])) || execute_lane0_ctrls_1_upIsCancel);
+  always @(*) begin
+    FpuUnpackerPlugin_logic_onUnpack_fsmRequesters[0] = (FpuUnpack_RS1_normalizer_valid && (! FpuUnpack_RS1_normalizer_asked));
+    FpuUnpackerPlugin_logic_onUnpack_fsmRequesters[1] = (FpuUnpack_RS2_normalizer_valid && (! FpuUnpack_RS2_normalizer_asked));
+    FpuUnpackerPlugin_logic_onUnpack_fsmRequesters[2] = (FpuUnpack_RS3_normalizer_valid && (! FpuUnpack_RS3_normalizer_asked));
+  end
+
+  always @(*) begin
+    FpuUnpackerPlugin_logic_onUnpack_fsmServed[0] = ((! FpuUnpack_RS1_normalizer_valid) || FpuUnpack_RS1_normalizer_served);
+    FpuUnpackerPlugin_logic_onUnpack_fsmServed[1] = ((! FpuUnpack_RS2_normalizer_valid) || FpuUnpack_RS2_normalizer_served);
+    FpuUnpackerPlugin_logic_onUnpack_fsmServed[2] = ((! FpuUnpack_RS3_normalizer_valid) || FpuUnpack_RS3_normalizer_served);
+  end
+
+  assign when_FpuUnpackerPlugin_l243 = FpuUnpackerPlugin_logic_onUnpack_fsmRequesters[0];
+  assign when_FpuUnpackerPlugin_l251 = (! FpuUnpack_RS1_normalizer_served);
+  assign FpuUnpack_RS1_normalizer_freezeIt = ((FpuUnpack_RS1_normalizer_validReg && (! FpuUnpack_RS1_normalizer_served)) || ((FpuUnpackerPlugin_logic_onUnpack_firstCycle && FpuUnpack_RS1_normalizer_unpackerSel) && FpuUnpack_RS1_expZero));
   assign FpuUnpack_RS2_f32_mantissa = execute_ctrl1_up_float_RS2_lane0[22 : 0];
   assign FpuUnpack_RS2_f32_exponent = execute_ctrl1_up_float_RS2_lane0[30 : 23];
   assign FpuUnpack_RS2_f32_sign = execute_ctrl1_up_float_RS2_lane0[31];
@@ -13334,8 +13651,28 @@ module VexiiRiscv (
   assign execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_mode = execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_mode;
   assign execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_quiet = execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_quiet;
   assign execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_sign = execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_sign;
-  assign execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent = _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent;
-  assign execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_mantissa = execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_mantissa;
+  always @(*) begin
+    execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent = _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent;
+    if(FpuUnpack_RS2_normalizer_asked) begin
+      execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent = _zz_execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_exponent_2;
+    end
+  end
+
+  always @(*) begin
+    execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_mantissa = execute_ctrl1_down_FpuUnpack_RS2_RS_PRE_NORM_lane0_mantissa;
+    if(FpuUnpack_RS2_normalizer_asked) begin
+      execute_ctrl1_down_FpuUnpack_RS2_RS_lane0_mantissa = FpuUnpack_RS2_normalizer_mantissa;
+    end
+  end
+
+  assign FpuUnpack_RS2_normalizer_unpackerSel = (((execute_ctrl1_up_LANE_SEL_lane0 && execute_ctrl1_up_RS2_ENABLE_lane0) && (execute_ctrl1_down_RS2_RFID_lane0 == 1'b1)) && (! execute_ctrl1_up_TRAP_lane0));
+  assign FpuUnpack_RS2_normalizer_valid = (FpuUnpack_RS2_normalizer_unpackerSel && execute_ctrl1_down_FpuUnpack_RS2_IS_SUBNORMAL_lane0);
+  assign when_FpuUnpackerPlugin_l234_1 = (! execute_freeze_valid);
+  assign when_FpuUnpackerPlugin_l235_1 = ((FpuUnpackerPlugin_logic_onUnpack_fsmRequesters[1] && (! (|FpuUnpackerPlugin_logic_onUnpack_fsmRequesters[2 : 2]))) || execute_lane0_ctrls_1_upIsCancel);
+  assign when_FpuUnpackerPlugin_l236_1 = ((FpuUnpackerPlugin_logic_unpacker_results_0_valid && (&FpuUnpackerPlugin_logic_onUnpack_fsmServed[2 : 2])) || execute_lane0_ctrls_1_upIsCancel);
+  assign when_FpuUnpackerPlugin_l243_1 = FpuUnpackerPlugin_logic_onUnpack_fsmRequesters[1];
+  assign when_FpuUnpackerPlugin_l251_1 = (! FpuUnpack_RS2_normalizer_served);
+  assign FpuUnpack_RS2_normalizer_freezeIt = ((FpuUnpack_RS2_normalizer_validReg && (! FpuUnpack_RS2_normalizer_served)) || ((FpuUnpackerPlugin_logic_onUnpack_firstCycle && FpuUnpack_RS2_normalizer_unpackerSel) && FpuUnpack_RS2_expZero));
   assign FpuUnpack_RS3_f32_mantissa = execute_ctrl1_up_float_RS3_lane0[22 : 0];
   assign FpuUnpack_RS3_f32_exponent = execute_ctrl1_up_float_RS3_lane0[30 : 23];
   assign FpuUnpack_RS3_f32_sign = execute_ctrl1_up_float_RS3_lane0[31];
@@ -13369,12 +13706,32 @@ module VexiiRiscv (
   assign execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_mode = execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_mode;
   assign execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_quiet = execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_quiet;
   assign execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_sign = execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_sign;
-  assign execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent = _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent;
-  assign execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_mantissa = execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_mantissa;
-  assign FpuUnpackerPlugin_logic_unpackDone = 1'b1;
+  always @(*) begin
+    execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent = _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent;
+    if(FpuUnpack_RS3_normalizer_asked) begin
+      execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent = _zz_execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_exponent_2;
+    end
+  end
+
+  always @(*) begin
+    execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_mantissa = execute_ctrl1_down_FpuUnpack_RS3_RS_PRE_NORM_lane0_mantissa;
+    if(FpuUnpack_RS3_normalizer_asked) begin
+      execute_ctrl1_down_FpuUnpack_RS3_RS_lane0_mantissa = FpuUnpack_RS3_normalizer_mantissa;
+    end
+  end
+
+  assign FpuUnpack_RS3_normalizer_unpackerSel = (((execute_ctrl1_up_LANE_SEL_lane0 && execute_ctrl1_up_RS3_ENABLE_lane0) && (execute_ctrl1_down_RS3_RFID_lane0 == 1'b1)) && (! execute_ctrl1_up_TRAP_lane0));
+  assign FpuUnpack_RS3_normalizer_valid = (FpuUnpack_RS3_normalizer_unpackerSel && execute_ctrl1_down_FpuUnpack_RS3_IS_SUBNORMAL_lane0);
+  assign when_FpuUnpackerPlugin_l234_2 = (! execute_freeze_valid);
+  assign when_FpuUnpackerPlugin_l235_2 = ((FpuUnpackerPlugin_logic_onUnpack_fsmRequesters[2] && (! 1'b0)) || execute_lane0_ctrls_1_upIsCancel);
+  assign when_FpuUnpackerPlugin_l236_2 = ((FpuUnpackerPlugin_logic_unpacker_results_0_valid && 1'b1) || execute_lane0_ctrls_1_upIsCancel);
+  assign when_FpuUnpackerPlugin_l243_2 = FpuUnpackerPlugin_logic_onUnpack_fsmRequesters[2];
+  assign when_FpuUnpackerPlugin_l251_2 = (! FpuUnpack_RS3_normalizer_served);
+  assign FpuUnpack_RS3_normalizer_freezeIt = ((FpuUnpack_RS3_normalizer_validReg && (! FpuUnpack_RS3_normalizer_served)) || ((FpuUnpackerPlugin_logic_onUnpack_firstCycle && FpuUnpack_RS3_normalizer_unpackerSel) && FpuUnpack_RS3_expZero));
+  assign FpuUnpackerPlugin_logic_unpackDone = (! (|{FpuUnpack_RS3_normalizer_freezeIt,FpuUnpack_RS2_normalizer_freezeIt,FpuUnpack_RS1_normalizer_freezeIt}));
   assign FpuUnpackerPlugin_logic_onCvt_rs1Zero = (execute_ctrl1_up_integer_RS1_lane0[31 : 0] == 32'h0);
-  assign FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_valid = (((execute_ctrl1_up_LANE_SEL_lane0 && execute_ctrl1_down_FpuUnpackerPlugin_SEL_I2F_lane0) && FpuUnpackerPlugin_logic_unpackDone) && (! FpuUnpackerPlugin_logic_onCvt_asked));
-  assign FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_payload_data = execute_ctrl1_down_RsUnsignedPlugin_RS1_UNSIGNED_lane0;
+  assign FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_1_valid = (((execute_ctrl1_up_LANE_SEL_lane0 && execute_ctrl1_down_FpuUnpackerPlugin_SEL_I2F_lane0) && FpuUnpackerPlugin_logic_unpackDone) && (! FpuUnpackerPlugin_logic_onCvt_asked));
+  assign FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_1_payload_data = execute_ctrl1_down_RsUnsignedPlugin_RS1_UNSIGNED_lane0;
   assign FpuUnpackerPlugin_logic_onCvt_freezeIt = ((execute_ctrl1_up_LANE_SEL_lane0 && execute_ctrl1_down_FpuUnpackerPlugin_SEL_I2F_lane0) && (! FpuUnpackerPlugin_logic_onCvt_served));
   assign FpuUnpackerPlugin_logic_packPort_cmd_at[0] = (execute_ctrl1_up_LANE_SEL_lane0 && execute_ctrl1_down_FpuUnpackerPlugin_SEL_I2F_lane0);
   assign _zz_FpuUnpackerPlugin_logic_packPort_cmd_flags_NX = 5'h0;
@@ -13592,9 +13949,9 @@ module VexiiRiscv (
   assign when_FpuCmpPlugin_l160 = (execute_ctrl2_down_FpuCmpPlugin_FLOAT_OP_lane0 == FpuCmpFloatOp_SGNJ);
   assign execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShiftFull_lane0 = _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShiftFull_lane0;
   assign _zz_when_UInt_l119 = execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShiftFull_lane0;
-  assign when_UInt_l119_1 = (|_zz_when_UInt_l119[8 : 6]);
+  assign when_UInt_l119_2 = (|_zz_when_UInt_l119[8 : 6]);
   always @(*) begin
-    if(when_UInt_l119_1) begin
+    if(when_UInt_l119_2) begin
       _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShift_lane0 = 6'h3f;
     end else begin
       _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShift_lane0 = _zz_when_UInt_l119[5 : 0];
@@ -13602,59 +13959,59 @@ module VexiiRiscv (
   end
 
   assign execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShift_lane0 = _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShift_lane0;
-  assign _zz_when_Utils_l1411_8 = {1'b1,execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_mantissa,10'h0};
-  assign _zz_when_Utils_l1411_9 = execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShift_lane0[3 : 0];
+  assign _zz_when_Utils_l1411_13 = {1'b1,execute_ctrl1_down_FpuUnpack_RS1_RS_lane0_mantissa,10'h0};
+  assign _zz_when_Utils_l1411_14 = execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_f2iShift_lane0[3 : 0];
   always @(*) begin
     _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_1 = 1'b0;
-    if(when_Utils_l1411_5) begin
+    if(when_Utils_l1411_10) begin
       _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_1 = 1'b1;
     end
-    if(when_Utils_l1411_6) begin
+    if(when_Utils_l1411_11) begin
       _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_1 = 1'b1;
     end
-    if(when_Utils_l1411_7) begin
+    if(when_Utils_l1411_12) begin
       _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_1 = 1'b1;
     end
-    if(when_Utils_l1411_8) begin
+    if(when_Utils_l1411_13) begin
       _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_1 = 1'b1;
     end
   end
 
-  assign when_Utils_l1411_5 = (_zz_when_Utils_l1411_9[0] && (_zz_when_Utils_l1411_8[0 : 0] != 1'b0));
-  assign when_Utils_l1411_6 = (_zz_when_Utils_l1411_9[1] && (_zz_when_Utils_l1411_2[1 : 0] != 2'b00));
-  assign when_Utils_l1411_7 = (_zz_when_Utils_l1411_9[2] && (_zz_when_Utils_l1411_1[3 : 0] != 4'b0000));
-  assign when_Utils_l1411_8 = (_zz_when_Utils_l1411_9[3] && (_zz_when_Utils_l1411[7 : 0] != 8'h0));
+  assign when_Utils_l1411_10 = (_zz_when_Utils_l1411_14[0] && (_zz_when_Utils_l1411_13[0 : 0] != 1'b0));
+  assign when_Utils_l1411_11 = (_zz_when_Utils_l1411_14[1] && (_zz_when_Utils_l1411_2[1 : 0] != 2'b00));
+  assign when_Utils_l1411_12 = (_zz_when_Utils_l1411_14[2] && (_zz_when_Utils_l1411_1[3 : 0] != 4'b0000));
+  assign when_Utils_l1411_13 = (_zz_when_Utils_l1411_14[3] && (_zz_when_Utils_l1411[7 : 0] != 8'h0));
   assign execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0 = (_zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0 | _zz_execute_ctrl1_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_2);
   assign FpuF2iPlugin_logic_onShift_signed = (! execute_ctrl2_down_Decode_UOP_lane0[20]);
   assign _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6 = ({4'd0,_zz__zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6} <<< 3'd4);
   always @(*) begin
     _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = 1'b0;
-    if(when_Utils_l1411_9) begin
-      _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = 1'b1;
-    end
-    if(when_Utils_l1411_10) begin
-      _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = 1'b1;
-    end
-    if(when_Utils_l1411_11) begin
-      _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = 1'b1;
-    end
-    if(when_Utils_l1411_12) begin
-      _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = 1'b1;
-    end
-    if(when_Utils_l1411_13) begin
-      _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = 1'b1;
-    end
     if(when_Utils_l1411_14) begin
+      _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = 1'b1;
+    end
+    if(when_Utils_l1411_15) begin
+      _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = 1'b1;
+    end
+    if(when_Utils_l1411_16) begin
+      _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = 1'b1;
+    end
+    if(when_Utils_l1411_17) begin
+      _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = 1'b1;
+    end
+    if(when_Utils_l1411_18) begin
+      _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = 1'b1;
+    end
+    if(when_Utils_l1411_19) begin
       _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = 1'b1;
     end
   end
 
-  assign when_Utils_l1411_9 = (_zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6[0] && (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0[0 : 0] != 1'b0));
-  assign when_Utils_l1411_10 = (_zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6[1] && (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_1[1 : 0] != 2'b00));
-  assign when_Utils_l1411_11 = (_zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6[2] && (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_2[3 : 0] != 4'b0000));
-  assign when_Utils_l1411_12 = (_zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6[3] && (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_3[7 : 0] != 8'h0));
-  assign when_Utils_l1411_13 = (_zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6[4] && (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_4[15 : 0] != 16'h0));
-  assign when_Utils_l1411_14 = (_zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6[5] && (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_5[31 : 0] != 32'h0));
+  assign when_Utils_l1411_14 = (_zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6[0] && (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0[0 : 0] != 1'b0));
+  assign when_Utils_l1411_15 = (_zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6[1] && (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_1[1 : 0] != 2'b00));
+  assign when_Utils_l1411_16 = (_zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6[2] && (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_2[3 : 0] != 4'b0000));
+  assign when_Utils_l1411_17 = (_zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6[3] && (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_3[7 : 0] != 8'h0));
+  assign when_Utils_l1411_18 = (_zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6[4] && (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_4[15 : 0] != 16'h0));
+  assign when_Utils_l1411_19 = (_zz_execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6[5] && (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_5[31 : 0] != 32'h0));
   assign execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0 = (execute_ctrl2_down_FpuF2iPlugin_logic_onSetup_SHIFTED_PARTIAL_lane0_6 | _zz_execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0_1);
   assign FpuF2iPlugin_logic_onShift_high = execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0[33 : 2];
   assign FpuF2iPlugin_logic_onShift_low = execute_ctrl2_down_FpuF2iPlugin_logic_onShift_SHIFTED_lane0[1 : 0];
@@ -15967,7 +16324,7 @@ module VexiiRiscv (
   assign float_write_0_address = float_RegFilePlugin_logic_writeMerges_0_bus_address;
   assign float_write_0_data = float_RegFilePlugin_logic_writeMerges_0_bus_data;
   assign float_write_0_uopId = float_RegFilePlugin_logic_writeMerges_0_bus_uopId;
-  assign execute_freeze_valid = (|{CsrAccessPlugin_logic_fsm_inject_freeze,FpuSqrtPlugin_logic_onExecute_freeze,FpuF2iPlugin_logic_onResult_halfRater_freezeIt,FpuUnpackerPlugin_logic_onCvt_freezeIt,LsuPlugin_logic_onCtrl_io_freezeIt,early0_DivPlugin_logic_processing_freeze});
+  assign execute_freeze_valid = (|{CsrAccessPlugin_logic_fsm_inject_freeze,FpuSqrtPlugin_logic_onExecute_freeze,FpuF2iPlugin_logic_onResult_halfRater_freezeIt,FpuUnpackerPlugin_logic_onCvt_freezeIt,FpuUnpack_RS3_normalizer_freezeIt,FpuUnpack_RS2_normalizer_freezeIt,FpuUnpack_RS1_normalizer_freezeIt,FpuPackerPlugin_logic_s1_subnormal_freezeIt,LsuPlugin_logic_onCtrl_io_freezeIt,early0_DivPlugin_logic_processing_freeze});
   assign execute_ctrl10_down_ready = (! execute_freeze_valid);
   assign TrapPlugin_logic_initHold = (|{(! float_RegFilePlugin_logic_initalizer_done),(! CsrRamPlugin_logic_flush_done),((! LsuL1Plugin_logic_initializer_done) || 1'b0),(! integer_RegFilePlugin_logic_initalizer_done),(FetchL1Plugin_logic_invalidate_firstEver || 1'b0),1'b0});
   assign when_CtrlLaneApi_l50_5 = (execute_ctrl1_down_isReady || execute_lane0_ctrls_1_downIsCancel);
@@ -16354,12 +16711,15 @@ module VexiiRiscv (
   assign execute_ctrl0_down_PC_lane0 = execute_ctrl0_up_PC_lane0;
   assign execute_ctrl0_down_TRAP_lane0 = execute_ctrl0_up_TRAP_lane0;
   assign execute_ctrl0_down_Decode_UOP_ID_lane0 = execute_ctrl0_up_Decode_UOP_ID_lane0;
+  assign execute_ctrl0_down_RS1_ENABLE_lane0 = execute_ctrl0_up_RS1_ENABLE_lane0;
   assign execute_ctrl0_down_RS1_RFID_lane0 = execute_ctrl0_up_RS1_RFID_lane0;
   assign execute_ctrl0_down_RS1_PHYS_lane0 = execute_ctrl0_up_RS1_PHYS_lane0;
+  assign execute_ctrl0_down_RS2_ENABLE_lane0 = execute_ctrl0_up_RS2_ENABLE_lane0;
   assign execute_ctrl0_down_RS2_RFID_lane0 = execute_ctrl0_up_RS2_RFID_lane0;
   assign execute_ctrl0_down_RS2_PHYS_lane0 = execute_ctrl0_up_RS2_PHYS_lane0;
   assign execute_ctrl0_down_RD_RFID_lane0 = execute_ctrl0_up_RD_RFID_lane0;
   assign execute_ctrl0_down_RD_PHYS_lane0 = execute_ctrl0_up_RD_PHYS_lane0;
+  assign execute_ctrl0_down_RS3_ENABLE_lane0 = execute_ctrl0_up_RS3_ENABLE_lane0;
   assign execute_ctrl0_down_RS3_RFID_lane0 = execute_ctrl0_up_RS3_RFID_lane0;
   assign execute_ctrl0_down_RS3_PHYS_lane0 = execute_ctrl0_up_RS3_PHYS_lane0;
   assign execute_ctrl0_down_COMPLETED_lane0 = execute_ctrl0_up_COMPLETED_lane0;
@@ -16373,8 +16733,11 @@ module VexiiRiscv (
   assign execute_ctrl1_down_FpuPackerPlugin_RESERVED_ON_early0_AT_8_lane0 = execute_ctrl1_up_FpuPackerPlugin_RESERVED_ON_early0_AT_8_lane0;
   assign execute_ctrl1_down_PC_lane0 = execute_ctrl1_up_PC_lane0;
   assign execute_ctrl1_down_Decode_UOP_ID_lane0 = execute_ctrl1_up_Decode_UOP_ID_lane0;
+  assign execute_ctrl1_down_RS1_RFID_lane0 = execute_ctrl1_up_RS1_RFID_lane0;
+  assign execute_ctrl1_down_RS2_RFID_lane0 = execute_ctrl1_up_RS2_RFID_lane0;
   assign execute_ctrl1_down_RD_RFID_lane0 = execute_ctrl1_up_RD_RFID_lane0;
   assign execute_ctrl1_down_RD_PHYS_lane0 = execute_ctrl1_up_RD_PHYS_lane0;
+  assign execute_ctrl1_down_RS3_RFID_lane0 = execute_ctrl1_up_RS3_RFID_lane0;
   assign execute_ctrl1_down_early0_SrcPlugin_SRC1_lane0 = execute_ctrl1_up_early0_SrcPlugin_SRC1_lane0;
   assign execute_ctrl1_down_integer_RS1_lane0 = execute_ctrl1_up_integer_RS1_lane0;
   assign execute_ctrl1_down_early0_SrcPlugin_SRC2_lane0 = execute_ctrl1_up_early0_SrcPlugin_SRC2_lane0;
@@ -17240,6 +17603,7 @@ module VexiiRiscv (
       LsuPlugin_logic_onCtrl_commitProbeToken <= 1'b0;
       AlignerPlugin_logic_feeder_harts_0_dopId <= 10'h0;
       AlignerPlugin_logic_nobuffer_mask <= 1'b1;
+      FpuPackerPlugin_logic_s1_subnormal_counter <= 2'b00;
       FpuPackerPlugin_logic_pip_node_1_valid <= 1'b0;
       FpuPackerPlugin_logic_pip_node_2_valid <= 1'b0;
       LsuPlugin_logic_bus_cmd_rValid <= 1'b0;
@@ -17248,6 +17612,15 @@ module VexiiRiscv (
       DecoderPlugin_logic_interrupt_buffered <= 1'b0;
       decode_ctrls_1_up_LANE_SEL_0_regNext <= 1'b0;
       DispatchPlugin_logic_feeds_0_sent <= 1'b0;
+      FpuUnpack_RS1_normalizer_validReg <= 1'b0;
+      FpuUnpack_RS1_normalizer_asked <= 1'b0;
+      FpuUnpack_RS1_normalizer_served <= 1'b0;
+      FpuUnpack_RS2_normalizer_validReg <= 1'b0;
+      FpuUnpack_RS2_normalizer_asked <= 1'b0;
+      FpuUnpack_RS2_normalizer_served <= 1'b0;
+      FpuUnpack_RS3_normalizer_validReg <= 1'b0;
+      FpuUnpack_RS3_normalizer_asked <= 1'b0;
+      FpuUnpack_RS3_normalizer_served <= 1'b0;
       FpuUnpackerPlugin_logic_onCvt_asked <= 1'b0;
       FpuUnpackerPlugin_logic_onCvt_served <= 1'b0;
       FpuUnpackerPlugin_logic_unpacker_node_1_valid <= 1'b0;
@@ -17410,9 +17783,9 @@ module VexiiRiscv (
       if(execute_ctrl3_down_LsuL1_SEL_lane0) begin
         `ifndef SYNTHESIS
           `ifdef FORMAL
-            assert((_zz_37 <= 2'b01)); // LsuL1Plugin.scala:L952
+            assert((_zz_38 <= 2'b01)); // LsuL1Plugin.scala:L952
           `else
-            if(!(_zz_37 <= 2'b01)) begin
+            if(!(_zz_38 <= 2'b01)) begin
               $display("FAILURE Multiple way hit ???"); // LsuL1Plugin.scala:L952
               $finish;
             end
@@ -17422,9 +17795,9 @@ module VexiiRiscv (
       if(when_LsuL1Plugin_l979) begin
         `ifndef SYNTHESIS
           `ifdef FORMAL
-            assert((_zz_39 < 2'b10)); // LsuL1Plugin.scala:L980
+            assert((_zz_40 < 2'b10)); // LsuL1Plugin.scala:L980
           `else
-            if(!(_zz_39 < 2'b10)) begin
+            if(!(_zz_40 < 2'b10)) begin
               $display("FAILURE "); // LsuL1Plugin.scala:L980
               $finish;
             end
@@ -17516,9 +17889,9 @@ module VexiiRiscv (
       if(FpuAddSharedPlugin_logic_pip_node_0_isValid) begin
         `ifndef SYNTHESIS
           `ifdef FORMAL
-            assert((_zz_41 <= 2'b01)); // FpuAddSharedPlugin.scala:L108
+            assert((_zz_42 <= 2'b01)); // FpuAddSharedPlugin.scala:L108
           `else
-            if(!(_zz_41 <= 2'b01)) begin
+            if(!(_zz_42 <= 2'b01)) begin
               $display("FAILURE "); // FpuAddSharedPlugin.scala:L108
               $finish;
             end
@@ -17598,14 +17971,20 @@ module VexiiRiscv (
       end
       `ifndef SYNTHESIS
         `ifdef FORMAL
-          assert((_zz_43 <= 3'b001)); // FpuPackerPlugin.scala:L104
+          assert((_zz_44 <= 3'b001)); // FpuPackerPlugin.scala:L104
         `else
-          if(!(_zz_43 <= 3'b001)) begin
+          if(!(_zz_44 <= 3'b001)) begin
             $display("FAILURE Packing GROUP_OH failure"); // FpuPackerPlugin.scala:L104
             $finish;
           end
         `endif
       `endif
+      if(FpuPackerPlugin_logic_s1_subnormal_freezeIt) begin
+        FpuPackerPlugin_logic_s1_subnormal_counter <= (FpuPackerPlugin_logic_s1_subnormal_counter + 2'b01);
+      end
+      if(when_FpuPackerPlugin_l134) begin
+        FpuPackerPlugin_logic_s1_subnormal_counter <= 2'b00;
+      end
       if(FpuPackerPlugin_logic_pip_node_0_isReady) begin
         FpuPackerPlugin_logic_pip_node_1_valid <= FpuPackerPlugin_logic_pip_node_0_isValid;
       end
@@ -17637,13 +18016,61 @@ module VexiiRiscv (
       if(decode_ctrls_1_up_isMoving) begin
         DispatchPlugin_logic_feeds_0_sent <= 1'b0;
       end
-      if(FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_ready) begin
+      FpuUnpack_RS1_normalizer_validReg <= (FpuUnpack_RS1_normalizer_unpackerSel && execute_ctrl1_down_FpuUnpack_RS1_IS_SUBNORMAL_lane0);
+      if(when_FpuUnpackerPlugin_l234) begin
+        FpuUnpack_RS1_normalizer_validReg <= 1'b0;
+      end
+      if(when_FpuUnpackerPlugin_l235) begin
+        FpuUnpack_RS1_normalizer_asked <= 1'b1;
+      end
+      if(execute_ctrl1_down_isReady) begin
+        FpuUnpack_RS1_normalizer_asked <= 1'b0;
+      end
+      if(when_FpuUnpackerPlugin_l236) begin
+        FpuUnpack_RS1_normalizer_served <= 1'b1;
+      end
+      if(execute_ctrl1_down_isReady) begin
+        FpuUnpack_RS1_normalizer_served <= 1'b0;
+      end
+      FpuUnpack_RS2_normalizer_validReg <= (FpuUnpack_RS2_normalizer_unpackerSel && execute_ctrl1_down_FpuUnpack_RS2_IS_SUBNORMAL_lane0);
+      if(when_FpuUnpackerPlugin_l234_1) begin
+        FpuUnpack_RS2_normalizer_validReg <= 1'b0;
+      end
+      if(when_FpuUnpackerPlugin_l235_1) begin
+        FpuUnpack_RS2_normalizer_asked <= 1'b1;
+      end
+      if(execute_ctrl1_down_isReady) begin
+        FpuUnpack_RS2_normalizer_asked <= 1'b0;
+      end
+      if(when_FpuUnpackerPlugin_l236_1) begin
+        FpuUnpack_RS2_normalizer_served <= 1'b1;
+      end
+      if(execute_ctrl1_down_isReady) begin
+        FpuUnpack_RS2_normalizer_served <= 1'b0;
+      end
+      FpuUnpack_RS3_normalizer_validReg <= (FpuUnpack_RS3_normalizer_unpackerSel && execute_ctrl1_down_FpuUnpack_RS3_IS_SUBNORMAL_lane0);
+      if(when_FpuUnpackerPlugin_l234_2) begin
+        FpuUnpack_RS3_normalizer_validReg <= 1'b0;
+      end
+      if(when_FpuUnpackerPlugin_l235_2) begin
+        FpuUnpack_RS3_normalizer_asked <= 1'b1;
+      end
+      if(execute_ctrl1_down_isReady) begin
+        FpuUnpack_RS3_normalizer_asked <= 1'b0;
+      end
+      if(when_FpuUnpackerPlugin_l236_2) begin
+        FpuUnpack_RS3_normalizer_served <= 1'b1;
+      end
+      if(execute_ctrl1_down_isReady) begin
+        FpuUnpack_RS3_normalizer_served <= 1'b0;
+      end
+      if(FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_1_ready) begin
         FpuUnpackerPlugin_logic_onCvt_asked <= 1'b1;
       end
       if(execute_ctrl1_down_isReady) begin
         FpuUnpackerPlugin_logic_onCvt_asked <= 1'b0;
       end
-      if(FpuUnpackerPlugin_logic_unpacker_results_0_valid) begin
+      if(FpuUnpackerPlugin_logic_unpacker_results_1_valid) begin
         FpuUnpackerPlugin_logic_onCvt_served <= 1'b1;
       end
       if(execute_ctrl1_down_isReady) begin
@@ -18239,6 +18666,8 @@ module VexiiRiscv (
         LsuPlugin_logic_onCtrl_hartRegulation_refill <= execute_ctrl3_down_LsuL1_WAIT_REFILL_lane0;
       end
     end
+    FpuPackerPlugin_logic_s1_subnormal_manShift <= _zz_FpuPackerPlugin_logic_s1_subnormal_manShift;
+    FpuPackerPlugin_logic_s1_subnormal_manShifter <= _zz_FpuPackerPlugin_logic_s1_subnormal_manShifter_2[24 : 0];
     if(FpuPackerPlugin_logic_pip_node_0_isReady) begin
       FpuPackerPlugin_logic_pip_node_1_s0_VALUE_mode <= FpuPackerPlugin_logic_pip_node_0_s0_VALUE_mode;
       FpuPackerPlugin_logic_pip_node_1_s0_VALUE_quiet <= FpuPackerPlugin_logic_pip_node_0_s0_VALUE_quiet;
@@ -18255,6 +18684,7 @@ module VexiiRiscv (
       FpuPackerPlugin_logic_pip_node_1_Decode_UOP_ID <= FpuPackerPlugin_logic_pip_node_0_Decode_UOP_ID;
       FpuPackerPlugin_logic_pip_node_1_s0_GROUP_OH <= FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH;
       FpuPackerPlugin_logic_pip_node_1_s0_EXP_SUBNORMAL <= _zz_FpuPackerPlugin_logic_pip_node_1_s0_EXP_SUBNORMAL;
+      FpuPackerPlugin_logic_pip_node_1_s0_subnormal_ENABLE <= FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE;
     end
     if(FpuPackerPlugin_logic_pip_node_1_isReady) begin
       FpuPackerPlugin_logic_pip_node_2_s0_VALUE_mode <= FpuPackerPlugin_logic_pip_node_1_s0_VALUE_mode;
@@ -18272,6 +18702,8 @@ module VexiiRiscv (
       FpuPackerPlugin_logic_pip_node_2_Decode_UOP_ID <= FpuPackerPlugin_logic_pip_node_1_Decode_UOP_ID;
       FpuPackerPlugin_logic_pip_node_2_s0_GROUP_OH <= FpuPackerPlugin_logic_pip_node_1_s0_GROUP_OH;
       FpuPackerPlugin_logic_pip_node_2_s0_EXP_SUBNORMAL <= _zz_FpuPackerPlugin_logic_pip_node_2_s0_EXP_SUBNORMAL;
+      FpuPackerPlugin_logic_pip_node_2_s0_subnormal_ENABLE <= FpuPackerPlugin_logic_pip_node_1_s0_subnormal_ENABLE;
+      FpuPackerPlugin_logic_pip_node_2_s1_roundAdjusted <= FpuPackerPlugin_logic_pip_node_1_s1_roundAdjusted;
       FpuPackerPlugin_logic_pip_node_2_s1_manLsb <= FpuPackerPlugin_logic_pip_node_1_s1_manLsb;
       FpuPackerPlugin_logic_pip_node_2_s1_ROUNDING_INCR <= FpuPackerPlugin_logic_pip_node_1_s1_ROUNDING_INCR;
       FpuPackerPlugin_logic_pip_node_2_s1_EXP_RESULT <= _zz_FpuPackerPlugin_logic_pip_node_2_s1_EXP_RESULT;
@@ -18287,12 +18719,26 @@ module VexiiRiscv (
       LsuPlugin_logic_bus_cmd_rData_fromHart <= LsuPlugin_logic_bus_cmd_payload_fromHart;
       LsuPlugin_logic_bus_cmd_rData_uopId <= LsuPlugin_logic_bus_cmd_payload_uopId;
     end
-    if(FpuUnpackerPlugin_logic_unpacker_results_0_valid) begin
-      FpuUnpackerPlugin_logic_onCvt_fsmResult_shift <= FpuUnpackerPlugin_logic_unpacker_results_0_payload_shift;
-      FpuUnpackerPlugin_logic_onCvt_fsmResult_data <= FpuUnpackerPlugin_logic_unpacker_results_0_payload_data;
+    if(when_FpuUnpackerPlugin_l251) begin
+      FpuUnpack_RS1_normalizer_exponent <= _zz_FpuUnpack_RS1_normalizer_exponent;
+      FpuUnpack_RS1_normalizer_mantissa <= (FpuUnpackerPlugin_logic_unpacker_results_0_payload_data >>> 4'd9);
+    end
+    if(when_FpuUnpackerPlugin_l251_1) begin
+      FpuUnpack_RS2_normalizer_exponent <= _zz_FpuUnpack_RS2_normalizer_exponent;
+      FpuUnpack_RS2_normalizer_mantissa <= (FpuUnpackerPlugin_logic_unpacker_results_0_payload_data >>> 4'd9);
+    end
+    if(when_FpuUnpackerPlugin_l251_2) begin
+      FpuUnpack_RS3_normalizer_exponent <= _zz_FpuUnpack_RS3_normalizer_exponent;
+      FpuUnpack_RS3_normalizer_mantissa <= (FpuUnpackerPlugin_logic_unpacker_results_0_payload_data >>> 4'd9);
+    end
+    if(FpuUnpackerPlugin_logic_unpacker_results_1_valid) begin
+      FpuUnpackerPlugin_logic_onCvt_fsmResult_shift <= FpuUnpackerPlugin_logic_unpacker_results_1_payload_shift;
+      FpuUnpackerPlugin_logic_onCvt_fsmResult_data <= FpuUnpackerPlugin_logic_unpacker_results_1_payload_data;
     end
     FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data <= FpuUnpackerPlugin_logic_unpacker_node_0_input_args_data;
+    FpuUnpackerPlugin_logic_unpacker_node_1_input_source <= FpuUnpackerPlugin_logic_unpacker_node_0_input_source;
     FpuUnpackerPlugin_logic_unpacker_node_2_input_args_data <= FpuUnpackerPlugin_logic_unpacker_node_1_input_args_data;
+    FpuUnpackerPlugin_logic_unpacker_node_2_input_source <= FpuUnpackerPlugin_logic_unpacker_node_1_input_source;
     FpuUnpackerPlugin_logic_unpacker_node_2_setup_shiftBy <= FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy;
     FpuF2iPlugin_logic_onResult_inverter <= ((execute_ctrl3_down_FpuF2iPlugin_logic_onShift_resign_lane0 ? (~ FpuF2iPlugin_logic_onResult_unsigned) : FpuF2iPlugin_logic_onResult_unsigned) + _zz_FpuF2iPlugin_logic_onResult_inverter);
     _zz_FpuDivPlugin_logic_onExecute_exponent <= _zz__zz_FpuDivPlugin_logic_onExecute_exponent;
@@ -18388,9 +18834,15 @@ module VexiiRiscv (
       execute_ctrl1_up_PC_lane0 <= execute_ctrl0_down_PC_lane0;
       execute_ctrl1_up_TRAP_lane0 <= execute_ctrl0_down_TRAP_lane0;
       execute_ctrl1_up_Decode_UOP_ID_lane0 <= execute_ctrl0_down_Decode_UOP_ID_lane0;
+      execute_ctrl1_up_RS1_ENABLE_lane0 <= execute_ctrl0_down_RS1_ENABLE_lane0;
+      execute_ctrl1_up_RS1_RFID_lane0 <= execute_ctrl0_down_RS1_RFID_lane0;
+      execute_ctrl1_up_RS2_ENABLE_lane0 <= execute_ctrl0_down_RS2_ENABLE_lane0;
+      execute_ctrl1_up_RS2_RFID_lane0 <= execute_ctrl0_down_RS2_RFID_lane0;
       execute_ctrl1_up_RD_ENABLE_lane0 <= execute_ctrl0_down_RD_ENABLE_lane0;
       execute_ctrl1_up_RD_RFID_lane0 <= execute_ctrl0_down_RD_RFID_lane0;
       execute_ctrl1_up_RD_PHYS_lane0 <= execute_ctrl0_down_RD_PHYS_lane0;
+      execute_ctrl1_up_RS3_ENABLE_lane0 <= execute_ctrl0_down_RS3_ENABLE_lane0;
+      execute_ctrl1_up_RS3_RFID_lane0 <= execute_ctrl0_down_RS3_RFID_lane0;
       execute_ctrl1_up_COMPLETED_lane0 <= execute_ctrl0_down_COMPLETED_lane0;
       execute_ctrl1_up_early0_SrcPlugin_SRC1_lane0 <= execute_ctrl0_down_early0_SrcPlugin_SRC1_lane0;
       execute_ctrl1_up_integer_RS1_lane0 <= execute_ctrl0_down_integer_RS1_lane0;
@@ -19680,19 +20132,35 @@ module StreamArbiter_1 (
   input  wire          io_inputs_0_valid,
   output wire          io_inputs_0_ready,
   input  wire [31:0]   io_inputs_0_payload_data,
+  input  wire          io_inputs_1_valid,
+  output wire          io_inputs_1_ready,
+  input  wire [31:0]   io_inputs_1_payload_data,
   output wire          io_output_valid,
   input  wire          io_output_ready,
   output wire [31:0]   io_output_payload_data,
-  output wire [0:0]    io_chosenOH
+  output wire [0:0]    io_chosen,
+  output wire [1:0]    io_chosenOH
 );
 
+  wire       [1:0]    _zz_maskProposal_1_1;
+  wire       [1:0]    _zz_maskProposal_1_2;
   wire                maskProposal_0;
+  wire                maskProposal_1;
+  wire       [1:0]    _zz_maskProposal_1;
+  wire                _zz_io_chosen;
 
+  assign _zz_maskProposal_1_1 = (_zz_maskProposal_1 & (~ _zz_maskProposal_1_2));
+  assign _zz_maskProposal_1_2 = (_zz_maskProposal_1 - 2'b01);
+  assign _zz_maskProposal_1 = {io_inputs_1_valid,io_inputs_0_valid};
   assign maskProposal_0 = io_inputs_0_valid;
-  assign io_output_valid = io_inputs_0_valid;
-  assign io_inputs_0_ready = io_output_ready;
-  assign io_output_payload_data = io_inputs_0_payload_data;
-  assign io_chosenOH = 1'b1;
+  assign maskProposal_1 = _zz_maskProposal_1_1[1];
+  assign io_output_valid = ((io_inputs_0_valid && maskProposal_0) || (io_inputs_1_valid && maskProposal_1));
+  assign io_output_payload_data = (maskProposal_0 ? io_inputs_0_payload_data : io_inputs_1_payload_data);
+  assign io_inputs_0_ready = (maskProposal_0 && io_output_ready);
+  assign io_inputs_1_ready = (maskProposal_1 && io_output_ready);
+  assign io_chosenOH = {maskProposal_1,maskProposal_0};
+  assign _zz_io_chosen = io_chosenOH[1];
+  assign io_chosen = _zz_io_chosen;
 
 endmodule
 

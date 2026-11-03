@@ -55,6 +55,31 @@ static void prof_sample(uint32_t epc, const uint32_t *regs) {
 }
 #endif
 
+#ifdef __riscv_flen
+// m20 (F extension): the FPU is off at reset (mstatus.FS = 0: every float
+// instruction traps as illegal) and picolibc's start-up code leaves it so.
+// This turns it on (FS = dirty) and clears fcsr before main.
+__attribute__((constructor)) static void fpu_enable(void) {
+    asm volatile("csrs mstatus, %0\n\tcsrwi fcsr, 0" :: "r"(3u << 13));
+}
+
+// Misaligned flw / fsw are emulated too; the float
+// register is picked by number with a switch (it can't be indexed).
+#define FR32(m) m(0) m(1) m(2) m(3) m(4) m(5) m(6) m(7) m(8) m(9) m(10) m(11) \
+    m(12) m(13) m(14) m(15) m(16) m(17) m(18) m(19) m(20) m(21) m(22) m(23) \
+    m(24) m(25) m(26) m(27) m(28) m(29) m(30) m(31)
+#define SET_F(n) case n: asm volatile("fmv.w.x f" #n ", %0" :: "r"(v)); break;
+#define GET_F(n) case n: asm volatile("fmv.x.w %0, f" #n : "=r"(v)); break;
+static void set_freg(uint32_t r, uint32_t v) {
+    switch (r) { FR32(SET_F) }
+}
+static uint32_t get_freg(uint32_t r) {
+    uint32_t v = 0;
+    switch (r) { FR32(GET_F) }
+    return v;
+}
+#endif
+
 void trap_handler(uint32_t *regs) {
     uint32_t cause, epc, addr;
     asm volatile("csrr %0, mcause" : "=r"(cause));
@@ -98,9 +123,20 @@ void trap_handler(uint32_t *regs) {
             p[2] = (uint8_t)(v >> 16);
             p[3] = (uint8_t)(v >> 24);
         }
+#ifdef __riscv_flen
+    } else if (cause == 4u && op == 0x07u && f3 == 2u) {                           // flw
+        set_freg(rd, p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24);
+    } else if (cause == 6u && op == 0x27u && f3 == 2u) {                           // fsw
+        uint32_t v = get_freg(rs2);
+        p[0] = (uint8_t)v;
+        p[1] = (uint8_t)(v >> 8);
+        p[2] = (uint8_t)(v >> 16);
+        p[3] = (uint8_t)(v >> 24);
+#endif
     } else {
-        printf("\n*** trap: mcause %08lx mepc %08lx mtval %08lx insn %08lx\n",
-               (unsigned long)cause, (unsigned long)epc, (unsigned long)addr, (unsigned long)insn);
+        printf("\n*** trap: mcause %08lx mepc %08lx mtval %08lx insn %08lx ra %08lx sp %08lx\n",
+               (unsigned long)cause, (unsigned long)epc, (unsigned long)addr, (unsigned long)insn,
+               (unsigned long)regs[1], (unsigned long)((uintptr_t)regs + 128u));
         for (;;) {
         }
     }
