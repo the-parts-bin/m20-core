@@ -14,3 +14,5 @@ video.vvp
 vram_init?.hex
 *.vvp
 fw_sd/build/
+span_vectors.txt
+spantest/build/

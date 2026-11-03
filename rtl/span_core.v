@@ -1,0 +1,334 @@
+// The span engine's arithmetic: Quake's D_DrawSpans8 + D_DrawZSpans for
+// one span of a textured surface, in integers, exactly as the reference
+// in firmware/span_core.h (checked against its vectors: sim/run_span.sh).
+//
+// span_core takes a span (u, v, count) with the surface's registers held
+// steady, and puts out one pixel per clock (while pix_ready): the texel's
+// offset in the surface cache and the pixel's 16-bit z. In between it
+// works out s/z, t/z and 1/z at the span's start and every 16 pixels
+// (multiply-adds, two clocks each) and s, t from them (span_persp).
+//
+// span_persp, s (or t) = v / izi in 16.16, plus adj, clamped to [lo, hi]
+// (sc_persp), is pipelined: an operand a clock, the result 8 clocks later.
+//   1  izi clamped to >= 1
+//   2  its leading zeros
+//   3  normalized (top bit set): table index (10 bits) and fraction (8);
+//      the shift, sh = 1 + e - lz
+//   4  the table: T, D
+//   5  r = T - D * frac / 256  (~ 2^48 / izi, 18 bits)
+//   6  p = v * r (50 bits)
+//   7  p shifted by sh (right, or left up to 15, else saturated), 64 bits
+//   8  + adj, clamped
+`include "span_recip_rom.v"
+
+module span_persp (
+  input  wire               clk,
+  input  wire               go,
+  input  wire signed [31:0] v,
+  input  wire signed [31:0] izi,
+  input  wire        [5:0]  e,
+  input  wire signed [31:0] adj,
+  input  wire signed [31:0] lo,
+  input  wire signed [31:0] hi,
+  output reg                done,
+  output reg  signed [31:0] result
+);
+  // The operands that travel along: v until the multiply, adj/lo/hi to
+  // the end.
+  reg signed [31:0] v1, v2, v3, v4, v5;
+  reg signed [31:0] a1, a2, a3, a4, a5, a6, a7;
+  reg signed [31:0] l1, l2, l3, l4, l5, l6, l7;
+  reg signed [31:0] h1, h2, h3, h4, h5, h6, h7;
+  reg        [7:0]  g;   // valid, per stage
+
+  // 1
+  reg signed [31:0] iz1;
+  reg        [5:0]  e1;
+  // 2
+  reg        [31:0] iz2;
+  reg        [4:0]  lz2;
+  reg        [5:0]  e2;
+  // 3
+  reg        [7:0]  frac3;
+  reg signed [7:0]  sh3;
+  wire       [31:0] m2 = iz2 << lz2;
+  // 4
+  wire       [25:0] rom_q;
+  reg        [7:0]  frac4;
+  reg signed [7:0]  sh4;
+  // 5
+  reg        [17:0] r5;
+  reg signed [7:0]  sh5;
+  // 6
+  reg signed [63:0] p6;
+  reg signed [7:0]  sh6;
+  // 7
+  reg signed [63:0] q7;
+
+  span_recip_rom rom (.clk(clk), .addr(m2[30:21]), .q(rom_q));
+
+  function [4:0] clz32(input [31:0] x);
+    integer k;
+    begin
+      clz32 = 5'd31;
+      for (k = 0; k < 32; k = k + 1)
+        if (x[k]) clz32 = 5'd31 - k[4:0];
+    end
+  endfunction
+
+  wire [17:0] rom_t = rom_q[25:8];
+  wire [7:0]  rom_d = rom_q[7:0];
+  wire [15:0] dfrac = rom_d * frac4;
+  wire signed [63:0] p6_shr = p6 >>> sh6;
+  wire signed [63:0] p6_shl = p6 <<< (-sh6);
+  wire signed [63:0] s7 = q7 + $signed({{32{a7[31]}}, a7});
+
+  always @(posedge clk) begin
+    g <= {g[6:0], go};
+    // 1
+    iz1 <= izi < 32'sd1 ? 32'sd1 : izi;
+    e1 <= e;
+    v1 <= v; a1 <= adj; l1 <= lo; h1 <= hi;
+    // 2
+    iz2 <= iz1;
+    lz2 <= clz32(iz1);
+    e2 <= e1;
+    v2 <= v1; a2 <= a1; l2 <= l1; h2 <= h1;
+    // 3 (the table is addressed by m2 meanwhile)
+    frac3 <= m2[20:13];
+    sh3 <= $signed({2'b00, e2}) + 8'sd1 - $signed({3'b000, lz2});
+    v3 <= v2; a3 <= a2; l3 <= l2; h3 <= h2;
+    // 4 (the table's output arrives)
+    frac4 <= frac3;
+    sh4 <= sh3;
+    v4 <= v3; a4 <= a3; l4 <= l3; h4 <= h3;
+    // 5
+    r5 <= rom_t - {10'd0, dfrac[15:8]};
+    sh5 <= sh4;
+    v5 <= v4; a5 <= a4; l5 <= l4; h5 <= h4;
+    // 6
+    p6 <= $signed(v5) * $signed({1'b0, r5});
+    sh6 <= sh5;
+    a6 <= a5; l6 <= l5; h6 <= h5;
+    // 7
+    if (sh6 >= 8'sd63)       q7 <= 64'sd0;
+    else if (sh6 >= 8'sd0)   q7 <= p6_shr;
+    else if (sh6 > -8'sd16)  q7 <= p6_shl;
+    else                     q7 <= p6 < 0 ? -64'sd2147483648 : 64'sd2147483647;
+    a7 <= a6; l7 <= l6; h7 <= h6;
+    // 8
+    // ($signed: a concatenation is unsigned, and would make these
+    // comparisons unsigned)
+    if (s7 > $signed({{32{h7[31]}}, h7}))      result <= h7;
+    else if (s7 < $signed({{32{l7[31]}}, l7})) result <= l7;
+    else                                       result <= s7[31:0];
+    done <= g[6];
+  end
+endmodule
+
+
+module span_core (
+  input  wire               clk,
+  input  wire               rst,
+
+  // The surface (steady while a span is drawn)
+  input  wire        [11:0] tex_w,
+  input  wire signed [31:0] s0, su, sv,
+  input  wire signed [31:0] t0, tu, tv,
+  input  wire signed [31:0] z0, zu, zv,
+  input  wire        [5:0]  es, et,
+  input  wire signed [31:0] sadj, tadj,
+  input  wire signed [31:0] smax, tmax,
+
+  // A span
+  input  wire               span_valid,
+  input  wire        [8:0]  span_u,
+  input  wire        [7:0]  span_v,
+  input  wire        [8:0]  span_count,   // >= 1
+  output wire               span_ready,
+
+  // Its pixels, left to right
+  output reg                pix_valid,
+  input  wire               pix_ready,
+  output reg         [23:0] pix_tex,      // offset in the surface cache
+  output reg         [15:0] pix_z,
+  output reg                pix_last
+);
+  localparam [3:0] S_IDLE = 4'd0, S_SETUP = 4'd1, S_P0 = 4'd2, S_SEG = 4'd3,
+                   S_P1 = 4'd4, S_STEP = 4'd5, S_PIX = 4'd6;
+  reg [3:0] state;
+  reg [2:0] step;
+  assign span_ready = state == S_IDLE;
+
+  reg        [8:0]  u, v, cnt;
+  reg        [4:0]  n, k;
+  reg signed [31:0] sdz, tdz, izi, zpix;
+  reg signed [31:0] s, t, s1, t1, ss, ts;
+
+  // Multiply-add: prod = mul_c * mul_b (low 32 bits), added in the next
+  // clock.
+  reg        [9:0]  mul_b;
+  reg signed [31:0] mul_c;
+  reg signed [31:0] prod;
+  always @(posedge clk) prod <= mul_c * $signed({22'd0, mul_b});
+
+  // The perspective unit, and its results in order (s, then t)
+  reg               p_go;
+  reg signed [31:0] p_v, p_adj, p_lo, p_hi;
+  reg        [5:0]  p_e;
+  wire              p_done;
+  wire signed [31:0] p_res;
+  reg               p_first;   // the next result is s
+  reg        [1:0]  p_got;
+  span_persp persp (.clk(clk), .go(p_go), .v(p_v), .izi(izi), .e(p_e), .adj(p_adj),
+                    .lo(p_lo), .hi(p_hi), .done(p_done), .result(p_res));
+
+  // 1/n for the last segment: 65536 / n
+  reg [16:0] inv_n;
+  always @(*) begin
+    case (n - 5'd1)
+      5'd1: inv_n = 17'd65536;  5'd2: inv_n = 17'd32768;  5'd3: inv_n = 17'd21845;
+      5'd4: inv_n = 17'd16384;  5'd5: inv_n = 17'd13107;  5'd6: inv_n = 17'd10922;
+      5'd7: inv_n = 17'd9362;   5'd8: inv_n = 17'd8192;   5'd9: inv_n = 17'd7281;
+      5'd10: inv_n = 17'd6553;  5'd11: inv_n = 17'd5957;  5'd12: inv_n = 17'd5461;
+      5'd13: inv_n = 17'd5041;  5'd14: inv_n = 17'd4681;  5'd15: inv_n = 17'd4369;
+      default: inv_n = 17'd0;
+    endcase
+  end
+  reg signed [31:0] ds, dt;
+  reg signed [49:0] ps, pt;
+  wire signed [49:0] ps_tz = ps + (ps < 0 ? 50'sd65535 : 50'sd0);
+  wire signed [49:0] pt_tz = pt + (pt < 0 ? 50'sd65535 : 50'sd0);
+
+  wire [8:0] adv = cnt != 9'd0 ? 9'd16 : {4'd0, n} - 9'd1;
+  wire pix_go = !pix_valid || pix_ready;
+
+  always @(posedge clk) begin
+    p_go <= 1'b0;
+    if (pix_valid && pix_ready) pix_valid <= 1'b0;
+    if (rst) begin
+      state <= S_IDLE;
+      pix_valid <= 1'b0;
+    end else case (state)
+      S_IDLE: if (span_valid) begin
+        u <= span_u;
+        v <= {1'b0, span_v};
+        cnt <= span_count;
+        step <= 3'd0;
+        state <= S_SETUP;
+      end
+
+      S_SETUP: begin
+        step <= step + 3'd1;
+        case (step)
+          3'd0: begin mul_c <= sv; mul_b <= {1'b0, v}; end
+          3'd1: begin mul_c <= su; mul_b <= {1'b0, u}; end
+          3'd2: begin sdz <= s0 + prod; mul_c <= tv; mul_b <= {1'b0, v}; end
+          3'd3: begin sdz <= sdz + prod; mul_c <= tu; mul_b <= {1'b0, u}; end
+          3'd4: begin tdz <= t0 + prod; mul_c <= zv; mul_b <= {1'b0, v}; end
+          3'd5: begin tdz <= tdz + prod; mul_c <= zu; mul_b <= {1'b0, u}; end
+          3'd6: izi <= z0 + prod;
+          default: begin
+            izi <= izi + prod;
+            zpix <= izi + prod;
+            step <= 3'd0;
+            state <= S_P0;
+          end
+        endcase
+      end
+
+      // s and t at the span's start (lo = 0), then at each segment's end
+      // (lo = 8): two operands, two results.
+      S_P0, S_P1: begin
+        if (step == 3'd0) begin
+          p_go <= 1'b1; p_v <= sdz; p_e <= es; p_adj <= sadj; p_hi <= smax;
+          p_lo <= state == S_P0 ? 32'sd0 : 32'sd16;   // (see span_core.h)
+          p_first <= 1'b1;
+          p_got <= 2'd0;
+          step <= 3'd1;
+        end else if (step == 3'd1) begin
+          p_go <= 1'b1; p_v <= tdz; p_e <= et; p_adj <= tadj; p_hi <= tmax;
+          step <= 3'd2;
+        end
+        if (p_done) begin
+          p_first <= 1'b0;
+          p_got <= p_got + 2'd1;
+          if (state == S_P0) begin
+            if (p_first) s <= p_res; else t <= p_res;
+          end else begin
+            if (p_first) s1 <= p_res; else t1 <= p_res;
+          end
+          if (!p_first) begin
+            step <= 3'd0;
+            state <= state == S_P0 ? S_SEG : S_STEP;
+          end
+        end
+      end
+
+      // A segment: n pixels, then advance s/z, t/z, 1/z to its end
+      S_SEG: begin
+        step <= step + 3'd1;
+        case (step)
+          3'd0: begin
+            n <= cnt >= 9'd16 ? 5'd16 : cnt[4:0];
+            cnt <= cnt >= 9'd16 ? cnt - 9'd16 : 9'd0;
+          end
+          3'd1: begin mul_c <= su; mul_b <= adv; end
+          3'd2: begin mul_c <= tu; mul_b <= adv; end
+          3'd3: begin sdz <= sdz + prod; mul_c <= zu; mul_b <= adv; end
+          3'd4: tdz <= tdz + prod;
+          default: begin
+            izi <= izi + prod;
+            step <= 3'd0;
+            state <= S_P1;
+          end
+        endcase
+      end
+
+      // The steps across the segment
+      S_STEP: begin
+        step <= step + 3'd1;
+        case (step)
+          3'd0: begin ds <= s1 - s; dt <= t1 - t; end
+          3'd1: begin
+            ps <= ds * $signed({1'b0, inv_n});
+            pt <= dt * $signed({1'b0, inv_n});
+          end
+          default: begin
+            if (cnt != 9'd0) begin
+              ss <= ds >>> 4;
+              ts <= dt >>> 4;
+            end else if (n > 5'd1) begin
+              ss <= ps_tz[47:16];   // rounded toward 0
+              ts <= pt_tz[47:16];
+            end else begin
+              ss <= 32'sd0;
+              ts <= 32'sd0;
+            end
+            k <= 5'd0;
+            state <= S_PIX;
+          end
+        endcase
+      end
+
+      S_PIX: if (pix_go) begin
+        pix_valid <= 1'b1;
+        pix_tex <= s[31:16] + t[31:16] * {12'd0, tex_w};
+        pix_z <= zpix[31:16];
+        pix_last <= cnt == 9'd0 && k == n - 5'd1;
+        s <= s + ss;
+        t <= t + ts;
+        zpix <= zpix + zu;
+        k <= k + 5'd1;
+        if (k == n - 5'd1) begin
+          s <= s1;
+          t <= t1;
+          step <= 3'd0;
+          state <= cnt != 9'd0 ? S_SEG : S_IDLE;
+        end
+      end
+
+      default: state <= S_IDLE;
+    endcase
+  end
+endmodule
