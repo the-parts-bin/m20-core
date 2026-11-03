@@ -1,0 +1,47 @@
+# Builds the boot ROM (bootrom.c) and writes it into ../rtl/bootrom.v as
+# initialized block RAM (../rtl/gen_bootrom.py). Requires a riscv32/64 GCC.
+
+CROSS   ?= riscv64-unknown-elf-
+CC      := $(CROSS)gcc
+OBJCOPY := $(CROSS)objcopy
+OBJDUMP := $(CROSS)objdump
+
+MARCH := rv32im_zba_zicsr_zifencei_zicbom
+MABI  := ilp32
+
+CFLAGS  := -march=$(MARCH) -mabi=$(MABI) -Os -ffreestanding -fno-builtin \
+           -I../firmware -nostdlib -nostartfiles -Wall -Wextra
+LDFLAGS := -T link.ld -Wl,--gc-sections -Wl,-Map=bootrom.map
+
+all: ../rtl/bootrom.v
+
+bootrom.elf: start.S bootrom.c link.ld ../firmware/m9b_map.h ../firmware/m20_image.h
+	$(CC) $(CFLAGS) $(LDFLAGS) start.S bootrom.c -lgcc -o $@
+
+bootrom.bin: bootrom.elf
+	$(OBJCOPY) -O binary $< $@
+	@size=$$(stat -c %s $@); echo "bootrom.bin: $$size of 4096 bytes"; \
+	  test $$size -le 4096 || { echo "too big for the boot ROM" >&2; exit 1; }
+
+../rtl/bootrom.v: bootrom.bin ../rtl/gen_bootrom.py
+	python3 ../rtl/gen_bootrom.py bootrom.bin $@
+
+# The simulation build (-DSIM: no SDRAM sweep), for ../sim/run_soc.sh
+sim: ../sim/bootrom_sim.v
+
+bootrom_sim.elf: start.S bootrom.c link.ld ../firmware/m9b_map.h ../firmware/m20_image.h
+	$(CC) $(CFLAGS) -DSIM $(LDFLAGS) start.S bootrom.c -lgcc -o $@
+
+bootrom_sim.bin: bootrom_sim.elf
+	$(OBJCOPY) -O binary $< $@
+
+../sim/bootrom_sim.v: bootrom_sim.bin ../rtl/gen_bootrom.py
+	python3 ../rtl/gen_bootrom.py bootrom_sim.bin $@
+
+disasm: bootrom.elf
+	$(OBJDUMP) -d bootrom.elf
+
+clean:
+	rm -f bootrom.elf bootrom.bin bootrom.map ../rtl/bootrom.v
+
+.PHONY: all sim disasm clean

@@ -1,0 +1,33 @@
+# Gowin build outputs and the IDE's per-user project state
+impl/
+*.gprj.user
+
+# Built programs and tools
+bootrom/bootrom.elf
+bootrom/bootrom.bin
+bootrom/bootrom.map
+rtl/bootrom.v
+firmware/firmware.*
+sim/ufm_init.hex
+sim/fw/ufm_init.hex
+tools/sdput/build
+tools/usbdiag/build
+__pycache__
+
+# Local only: the Python tools' venv, and backups of the board's flash
+# chips (Sipeed's BL616 firmware and the FPGA's SPI flash as shipped)
+.venv/
+backup/
+bl616_backup/
+
+# m20 build outputs: the simulation's boot ROM and firmware image, disk
+# images
+bootrom/bootrom_sim.*
+sim/bootrom_sim.v
+sim/fw_image.hex
+sim/fw/firmware.img
+sim/fw/fw_image.hex
+tools/mkdisk/build/
+
+# Vendor documents (Gowin's datasheets): kept locally, not redistributed
+docs/*.pdf

@@ -1,0 +1,25 @@
+<?xml version="1" encoding="UTF-8"?>
+<!DOCTYPE gowin-fpga-project>
+<Project>
+    <Template>FPGA</Template>
+    <Version>5</Version>
+    <Device name="GW2AR-18C" pn="GW2AR-LV18QN88C8/I7">gw2ar18c-000</Device>
+    <FileList>
+        <File path="rtl/gowin_dpb/dpb_8k32_64.v" type="file.verilog" enable="1"/>
+        <File path="rtl/gowin_rpll/pll_hdmi.v" type="file.verilog" enable="1"/>
+        <File path="rtl/gowin_rpll/pll_main.v" type="file.verilog" enable="1"/>
+        <File path="rtl/hdmi/audio_clock_regeneration_packet.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/hdmi/audio_info_frame.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/hdmi/audio_sample_packet.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/hdmi/auxiliary_video_information_info_frame.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/hdmi/hdmi.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/hdmi/packet_assembler.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/hdmi/packet_picker.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/hdmi/serializer.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/hdmi/source_product_description_info_frame.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/hdmi/tmds_channel.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/top.v" type="file.verilog" enable="1"/>
+        <File path="top.cst" type="file.cst" enable="1"/>
+        <File path="rtl/top.sdc" type="file.sdc" enable="1"/>
+    </FileList>
+</Project>
