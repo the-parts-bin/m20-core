@@ -147,12 +147,21 @@ void trap_handler(uint32_t *regs) {
     asm volatile("csrw mepc, %0" :: "r"(epc + 4u));
 }
 
-// Prints the 40 busiest buckets ("prof <address> <samples>"), for
-// tools/profile.py to map to functions, and clears the histogram.
+// Prints the PROF_TOP busiest buckets ("prof <address> <samples>"), or
+// with PROF_TOP 0 every bucket with samples, in address order (one pass:
+// a whole profile, for tools/prof.py to map to functions), and clears the
+// histogram.
+#ifndef PROF_TOP
+#define PROF_TOP 40
+#endif
 void prof_report(void) {
     printf("prof begin %lu samples (%lu outside the code)\n",
            (unsigned long)prof_samples, (unsigned long)prof_outside);
-    for (int k = 0; k < 40; k++) {
+    if (PROF_TOP == 0)
+        for (uint32_t i = 0; i < PROF_SIZE / 16u; i++)
+            if (prof_hist[i])
+                printf("prof %08lx %lu\n", (unsigned long)(PROF_BASE + i * 16u), (unsigned long)prof_hist[i]);
+    for (int k = 0; k < PROF_TOP; k++) {
         uint32_t best = 0, bi = 0;
         for (uint32_t i = 0; i < PROF_SIZE / 16u; i++)
             if (prof_hist[i] > best) { best = prof_hist[i]; bi = i; }

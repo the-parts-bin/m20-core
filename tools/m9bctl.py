@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Drives a running m9b program over the UART (115200 baud): screenshots
-and keys, for testing without looking at the screen (the boot screen,
-Tyrian, Descent).
+"""Drives a running m9b / m20 program over the UART (115200 baud):
+screenshots, keys and profiles, for testing without looking at the screen
+(the boot screen, the ports).
 
   m9bctl.py shot OUT.png       ask for the screen (0x1C: the program dumps
-                               its size, palette and pixels) and save it
+                               its size, palette and pixels, runtime/shot.c)
+                               and save it
   m9bctl.py keys SEQ [SEQ ...]    send keys: text as is, and <up> <down> <left>
                                <right> <enter> <esc> <space> <bs>, <wait:MS>
-Options: --port DEVICE (default: the CP2102), --scale N (png upscale)
+  m9bctl.py prof OUT.log       ask for the PC-sample profile (0x10, Ctrl-P:
+                               profiling builds print runtime/trap.c's
+                               prof_report) and save it, for prof.py
+Options: --port DEVICE (default: an external adapter, else the board's
+own), --scale N (png upscale)
 """
 import argparse
 import glob
@@ -65,6 +70,22 @@ def shot(fd, out, scale):
     print(f"saved {out}")
 
 
+def prof(fd, out):
+    while True:   # drop whatever is waiting
+        try:
+            if not os.read(fd, 65536):
+                break
+        except BlockingIOError:
+            break
+    os.write(fd, b"\x10")
+    got, buf = run.read_until(fd, b"prof end", 60)
+    if b"prof begin" not in buf or b"prof end" not in buf:
+        sys.exit("no profile (is a profiling build running?)")
+    text = buf[buf.index(b"prof begin"):buf.index(b"prof end") + 8].decode(errors="replace")
+    open(out, "w").write(text.replace("\r", "") + "\n")
+    print(f"saved {out}: {text.splitlines()[0]}")
+
+
 def keys(fd, seqs):
     for seq in seqs:
         for tok in re.split(r"(<[^>]+>)", seq):
@@ -84,7 +105,7 @@ def keys(fd, seqs):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["shot", "keys"])
+    ap.add_argument("cmd", choices=["shot", "keys", "prof"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--port", default=None)
     ap.add_argument("--scale", type=int, default=2)
@@ -94,6 +115,8 @@ def main():
     run.set_raw(fd, 115200)
     if a.cmd == "shot":
         shot(fd, a.args[0] if a.args else "shot.png", a.scale)
+    elif a.cmd == "prof":
+        prof(fd, a.args[0] if a.args else "prof.log")
     else:
         keys(fd, a.args)
 
