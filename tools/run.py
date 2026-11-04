@@ -41,7 +41,8 @@ def default_port():
     for p in ids:
         if "SIPEED" in p and "if01" in p:
             return p
-    return "/dev/ttyUSB1"
+    # (No guess: another board's UART may well be ttyUSB1.)
+    sys.exit("no m20 serial port in /dev/serial/by-id: is the board plugged in? (--port overrides)")
 
 
 def set_raw(fd, baud):

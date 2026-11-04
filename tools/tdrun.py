@@ -30,6 +30,7 @@ import m9bctl   # noqa: E402
 import run      # noqa: E402
 
 DEMO = "Playing demo"
+SILENCE = 60
 ap = argparse.ArgumentParser()
 ap.add_argument("bin")
 ap.add_argument("log")
@@ -55,6 +56,9 @@ print(r.stderr.strip().splitlines()[-1] if r.stderr else "", flush=True)
 log = open(a.log, "wb")
 
 
+last_rx = [time.time()]
+
+
 def read(t):
     end, got = time.time() + t, b""
     while time.time() < end:
@@ -66,6 +70,8 @@ def read(t):
             got += d
         else:
             time.sleep(0.01)
+    if got:
+        last_rx[0] = time.time()
     log.write(got)
     log.flush()
     return got
@@ -93,6 +99,9 @@ t0 = time.time()
 tstart = None
 while time.time() - t0 < a.max:
     buf += read(0.1)
+    if time.time() - last_rx[0] > SILENCE:     # (the BL616 dropped off USB, or the board hung)
+        print(f"no output for {SILENCE} s, after {time.time() - t0:.0f} s", flush=True)
+        sys.exit(1)
     if state == "wait" and a.start.encode() in buf:
         tstart = time.time()
         buf = b""
@@ -131,7 +140,8 @@ while time.time() - t0 < a.max:
         print("saved", a.prof, flush=True)
         finish(0)
     if b"trap:" in buf or b"Sys_Error" in buf:
-        print("FAILED:", buf[-300:].decode(errors="replace"), flush=True)
+        buf += read(1)      # the rest of the trap's report
+        print("FAILED:", buf[-600:].decode(errors="replace"), flush=True)
         finish(1)
 print(f"no result after {time.time() - t0:.0f} s", flush=True)
 finish(1)

@@ -137,6 +137,13 @@ void trap_handler(uint32_t *regs) {
         printf("\n*** trap: mcause %08lx mepc %08lx mtval %08lx insn %08lx ra %08lx sp %08lx\n",
                (unsigned long)cause, (unsigned long)epc, (unsigned long)addr, (unsigned long)insn,
                (unsigned long)regs[1], (unsigned long)((uintptr_t)regs + 128u));
+        for (int i = 1; i < 32; i++)
+            printf("x%-2d %08lx%s", i, (unsigned long)regs[i], i % 8 == 7 ? "\n" : "  ");
+        printf("\n");
+        uint32_t s0 = regs[8] & ~3u;        // (s0: often the structure being worked on)
+        if (s0 >= 0x800040u && s0 < 0xFFFF80u)
+            for (int i = -16; i < 32; i++)
+                printf("%08lx%s", (unsigned long)((volatile uint32_t *)(uintptr_t)s0)[i], (i & 7) == 7 ? "\n" : " ");
         for (;;) {
         }
     }
