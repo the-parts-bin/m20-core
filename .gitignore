@@ -35,3 +35,6 @@ docs/*.pdf
 # The FPU checks' builds
 sim/fw_fpu*/firmware.*
 sim/fw_fpu*/fw_image.hex
+tools/soak/build
+sim/fw_spec/firmware.*
+sim/fw_spec/fw_image.hex

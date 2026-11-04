@@ -99,3 +99,14 @@ void *memset(void *dst, int c, size_t n) {
     while (n--) *d++ = (uint8_t)c;
     return dst;
 }
+
+// Byte by byte: picolibc's reads words, which on strings at odd addresses
+// trap into the misaligned load emulation (runtime/trap.c), thousands of
+// times a second in Quake.
+int strcmp(const char *a, const char *b) {
+    while (*a && *a == *b) {
+        a++;
+        b++;
+    }
+    return (unsigned char)*a - (unsigned char)*b;
+}

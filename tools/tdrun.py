@@ -14,7 +14,10 @@ tdrun.py BIN LOG [--prof OUT | --perf OUT] [--shot SECS:OUT.png ...]
                while it's sent, so the timedemo's result doesn't count)
   --start TXT  the output that starts the clock (default: the demo's start);
                without a demo the run ends after the last screenshot
-  --max SECS   give up after this long"""
+  --prof-after SECS  with --prof and no timedemo: save the profile this
+               long after the start
+  --max SECS   give up after this long; without a timedemo that's the
+               normal end, when nothing went wrong"""
 import argparse
 import os
 import subprocess
@@ -35,6 +38,7 @@ ap.add_argument("--perf")
 ap.add_argument("--shot", action="append", default=[])
 ap.add_argument("--start", default=DEMO)
 ap.add_argument("--max", type=float, default=400)
+ap.add_argument("--prof-after", type=float)
 ap.add_argument("--port", default=None)
 a = ap.parse_args()
 shots = sorted((float(s.split(":", 1)[0]), s.split(":", 1)[1]) for s in a.shot)
@@ -106,6 +110,9 @@ while time.time() - t0 < a.max:
         m9bctl.shot(fd, shots.pop(0)[1], 2)
         if not shots and a.start != DEMO:
             finish(0)
+    if state == "run" and a.prof_after and time.time() - tstart >= a.prof_after:
+        os.write(fd, b"\x10")
+        state, buf = "collect", b""
     if state == "run" and b" seconds " in buf:
         i = buf.index(b" seconds ")
         print(buf[buf.rfind(b"\n", 0, i) + 1:].split(b"\n")[0].decode(errors="replace").strip(), flush=True)
@@ -126,5 +133,5 @@ while time.time() - t0 < a.max:
     if b"trap:" in buf or b"Sys_Error" in buf:
         print("FAILED:", buf[-300:].decode(errors="replace"), flush=True)
         finish(1)
-print("timed out", flush=True)
+print(f"no result after {time.time() - t0:.0f} s", flush=True)
 finish(1)
