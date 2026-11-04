@@ -154,7 +154,7 @@ module span_engine (
   reg         span_valid;
   reg  [8:0]  span_u, span_count;
   reg  [7:0]  span_v;
-  wire        span_ready;
+  wire        span_ready, core_idle;
   wire        cp_valid, cp_last;
   wire        cp_ready;
   wire [23:0] cp_tex;
@@ -167,7 +167,7 @@ module span_engine (
     .lit(lit), .tw_log2(tw_log2), .th_log2(th_log2), .soff(soff), .toff(toff),
     .lshift(lshift), .lw(lw), .lm_k(lm_k), .lm_q(lm_q),
     .span_valid(span_valid), .span_u(span_u), .span_v(span_v), .span_count(span_count),
-    .span_ready(span_ready),
+    .span_ready(span_ready), .idle(core_idle),
     .pix_valid(cp_valid), .pix_ready(cp_ready), .pix_tex(cp_tex), .pix_scale(cp_scale), .pix_z(cp_z),
     .pix_last(cp_last)
   );
@@ -176,13 +176,17 @@ module span_engine (
   // "drained" test before a register write
   reg  t_valid, d_valid, c_valid, e_valid;
   reg  refilling;
-  wire drained = span_ready && !span_valid && !cp_valid && !t_valid && !d_valid && !c_valid &&
+  wire drained = core_idle && !span_valid && !cp_valid && !t_valid && !d_valid && !c_valid &&
                  !e_valid && !refilling && !lm_loading;
 
   // The next span's buffer addresses, taken by its first pixel
   reg  [22:0] next_fb, next_zb;
   reg  [22:0] cur_fb, cur_zb;
   reg         take_next;   // the next pixel is a span's first
+  // A span can start while the last one's pixels flow: next_fb/next_zb
+  // are held until a span's first pixel has taken them
+  reg         next_full;
+  wire        next_taken;
   wire [17:0] v_fb = span_v_in * fb_stride;   // (pixels; 2 bytes each, as z)
   wire [17:0] v_zb = span_v_in * zb_stride;
   wire [7:0]  span_v_in = f_q[16:9];
@@ -199,7 +203,9 @@ module span_engine (
       rp <= 10'd0;
       f_valid <= 1'b0;
       f_pend <= 1'b0;
+      next_full <= 1'b0;
     end else begin
+      if (next_taken) next_full <= 1'b0;
       // Keep the head read: one entry at a time
       if (!f_valid && !f_pend && !f_empty) begin
         f_q <= fifo[rp[8:0]];
@@ -225,8 +231,9 @@ module span_engine (
           end
         end else if (f_q[35:32] == 4'd0) begin
           // A span: {count[8:0], v[7:0], u[8:0]}
-          if (span_ready && !span_valid && !lm_loading && !lm_start) begin
+          if (span_ready && !span_valid && !lm_loading && !lm_start && !next_full) begin
             span_valid <= 1'b1;
+            next_full <= 1'b1;
             span_u <= span_u_in;
             span_v <= span_v_in;
             span_count <= f_q[25:17];
@@ -292,6 +299,7 @@ module span_engine (
   wire wc_ok;                                 // E's pixel can go into the write buffers
   wire stall = (t_valid && !t_hit) || (e_valid && !wc_ok);
   assign cp_ready = !stall;
+  assign next_taken = !stall && cp_valid && take_next;
 
   always @(posedge cpu_clk) begin
     // (All held in a stall: each belongs to the pixel in its stage, and the
@@ -406,7 +414,7 @@ module span_engine (
   always @(posedge cpu_clk) ack_q <= eng_ack_toggle;
   wire       ack_now = ack_q != m_ack_seen;
   reg        m_ack_seen;
-  wire       idle_work = f_empty && !f_valid && !f_pend && span_ready && !span_valid &&
+  wire       idle_work = f_empty && !f_valid && !f_pend && core_idle && !span_valid &&
                          !cp_valid && !t_valid && !d_valid && !c_valid && !e_valid && !lm_loading;
   integer i;
 
