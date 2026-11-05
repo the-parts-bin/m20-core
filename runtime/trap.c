@@ -80,8 +80,11 @@ static uint32_t get_freg(uint32_t r) {
 }
 #endif
 
+uint32_t *m9b_irq_regs;     // the interrupted registers, for a program's vblank_flip
+
 void trap_handler(uint32_t *regs) {
     uint32_t cause, epc, addr;
+    m9b_irq_regs = regs;
     asm volatile("csrr %0, mcause" : "=r"(cause));
     asm volatile("csrr %0, mepc" : "=r"(epc));
     if (cause & 0x80000000u) {                      // interrupt: vblank, audio halves
