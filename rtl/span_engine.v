@@ -152,8 +152,8 @@ module span_engine (
 
   // span_core
   reg         span_valid;
-  reg  [8:0]  span_u, span_count;
-  reg  [7:0]  span_v;
+  reg  [9:0]  span_u, span_count;
+  reg  [8:0]  span_v;
   wire        span_ready, core_idle;
   wire        cp_valid, cp_last;
   wire        cp_ready;
@@ -187,10 +187,10 @@ module span_engine (
   // are held until a span's first pixel has taken them
   reg         next_full;
   wire        next_taken;
-  wire [17:0] v_fb = span_v_in * fb_stride;   // (pixels; 2 bytes each, as z)
-  wire [17:0] v_zb = span_v_in * zb_stride;
-  wire [7:0]  span_v_in = f_q[16:9];
-  wire [8:0]  span_u_in = f_q[8:0];
+  wire [18:0] v_fb = span_v_in * fb_stride;   // (pixels; 2 bytes each, as z)
+  wire [18:0] v_zb = span_v_in * zb_stride;
+  wire [8:0]  span_v_in = f_q[18:10];
+  wire [9:0]  span_u_in = f_q[9:0];
 
   reg  tex_new;            // tex_base changed: empty the texel cache
   reg  lm_start;           // LIT_B: load the lightmap
@@ -230,15 +230,15 @@ module span_engine (
             f_valid <= 1'b0;
           end
         end else if (f_q[35:32] == 4'd0) begin
-          // A span: {count[8:0], v[7:0], u[8:0]}
+          // A span: {count[9:0], v[8:0], u[9:0]}
           if (span_ready && !span_valid && !lm_loading && !lm_start && !next_full) begin
             span_valid <= 1'b1;
             next_full <= 1'b1;
             span_u <= span_u_in;
             span_v <= span_v_in;
-            span_count <= f_q[25:17];
-            next_fb <= fb_base + {4'd0, v_fb, 1'b0} + {13'd0, span_u_in, 1'b0};
-            next_zb <= zb_base + {4'd0, v_zb, 1'b0} + {13'd0, span_u_in, 1'b0};
+            span_count <= f_q[28:19];
+            next_fb <= fb_base + {3'd0, v_fb, 1'b0} + {12'd0, span_u_in, 1'b0};
+            next_zb <= zb_base + {3'd0, v_zb, 1'b0} + {12'd0, span_u_in, 1'b0};
             f_valid <= 1'b0;
           end
         end else if (drained && !lm_start) begin

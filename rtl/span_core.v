@@ -156,9 +156,9 @@ module span_core (
 
   // A span
   input  wire               span_valid,
-  input  wire        [8:0]  span_u,
-  input  wire        [7:0]  span_v,
-  input  wire        [8:0]  span_count,   // >= 1
+  input  wire        [9:0]  span_u,
+  input  wire        [8:0]  span_v,
+  input  wire        [9:0]  span_count,   // >= 1
   output wire               span_ready,
   output wire               idle,         // no span here and no pixels to come
 
@@ -188,7 +188,7 @@ module span_core (
   reg               seg_first;   // the next segment handed is the span's first
   assign idle = state == S_IDLE && !px_act;
 
-  reg        [8:0]  u, v, cnt;
+  reg        [9:0]  u, v, cnt;
   reg        [4:0]  n;
   reg signed [31:0] sdz, tdz, izi, zpix;
   reg signed [31:0] s, t, s1, t1;
@@ -298,7 +298,7 @@ module span_core (
   wire signed [31:0] ps_tz = ps[47:16] + {31'd0, ps[49] && ps[15:0] != 16'd0};
   wire signed [31:0] pt_tz = pt[47:16] + {31'd0, pt[49] && pt[15:0] != 16'd0};
 
-  wire [8:0] adv = cnt != 9'd0 ? 9'd16 : {4'd0, n} - 9'd1;
+  wire [9:0] adv = cnt != 10'd0 ? 10'd16 : {5'd0, n} - 10'd1;
   wire pix_go = !pix_valid || pix_ready;
 
   always @(posedge clk) begin
@@ -335,12 +335,12 @@ module span_core (
         step <= step + 3'd1;
         case (step)
           // (mac_sel is set a clock ahead of the sum it picks for)
-          3'd0: begin mul_c <= rf_q1; mul_b <= {1'b0, v}; mac_sel <= 3'd0; end   // sv
-          3'd1: begin mul_c <= rf_q1; mul_b <= {1'b0, u}; end                    // su
-          3'd2: begin sdz <= mac_sum; mul_c <= rf_q1; mul_b <= {1'b0, v}; mac_sel <= 3'd1; end   // tv
-          3'd3: begin sdz <= mac_sum; mul_c <= rf_q1; mul_b <= {1'b0, u}; mac_sel <= 3'd2; end   // tu
-          3'd4: begin tdz <= mac_sum; mul_c <= rf_q1; mul_b <= {1'b0, v}; mac_sel <= 3'd3; end   // zv
-          3'd5: begin tdz <= mac_sum; mul_c <= rf_q1; mul_b <= {1'b0, u}; mac_sel <= 3'd4; end   // zu
+          3'd0: begin mul_c <= rf_q1; mul_b <= v; mac_sel <= 3'd0; end   // sv
+          3'd1: begin mul_c <= rf_q1; mul_b <= u; end                    // su
+          3'd2: begin sdz <= mac_sum; mul_c <= rf_q1; mul_b <= v; mac_sel <= 3'd1; end   // tv
+          3'd3: begin sdz <= mac_sum; mul_c <= rf_q1; mul_b <= u; mac_sel <= 3'd2; end   // tu
+          3'd4: begin tdz <= mac_sum; mul_c <= rf_q1; mul_b <= v; mac_sel <= 3'd3; end   // zv
+          3'd5: begin tdz <= mac_sum; mul_c <= rf_q1; mul_b <= u; mac_sel <= 3'd4; end   // zu
           3'd6: begin izi <= mac_sum; mac_sel <= 3'd5; end
           default: begin
             izi <= mac_sum;
@@ -386,8 +386,8 @@ module span_core (
         step <= step + 3'd1;
         case (step)
           3'd0: begin
-            n <= cnt >= 9'd16 ? 5'd16 : cnt[4:0];
-            cnt <= cnt >= 9'd16 ? cnt - 9'd16 : 9'd0;
+            n <= cnt >= 10'd16 ? 5'd16 : cnt[4:0];
+            cnt <= cnt >= 10'd16 ? cnt - 10'd16 : 10'd0;
           end
           3'd1: begin mul_c <= rf_q1; mul_b <= adv; end                    // su
           3'd2: begin mul_c <= rf_q1; mul_b <= adv; mac_sel <= 3'd1; end   // tu
@@ -451,13 +451,13 @@ module span_core (
       S_HAND: if (!px_act || (pix_go && px_left == 5'd1)) begin
         px_act <= 1'b1;
         px_left <= n;
-        px_final <= cnt == 9'd0;
+        px_final <= cnt == 10'd0;
         px_s <= s;
         px_t <= t;
         px_l <= l;
         if (seg_first) px_z <= zpix;
         seg_first <= 1'b0;
-        if (cnt != 9'd0) begin
+        if (cnt != 10'd0) begin
           px_ss <= ds >>> 4;
           px_ts <= dt >>> 4;
           px_ls <= dl >>> 4;
@@ -473,7 +473,7 @@ module span_core (
         s <= s1;
         t <= t1;
         l <= l1;
-        state <= cnt != 9'd0 ? S_SEG : S_IDLE;
+        state <= cnt != 10'd0 ? S_SEG : S_IDLE;
       end
 
       default: state <= S_IDLE;

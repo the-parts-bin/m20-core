@@ -113,7 +113,7 @@ int main(void) {
         SPAN[9] = r[7];  SPAN[10] = r[8]; SPAN[11] = r[9];
         SPAN[12] = r[12]; SPAN[13] = r[13]; SPAN[14] = r[14]; SPAN[15] = r[15];
         for (; j < nspan && (uint32_t)span[j][0] == k; j++)
-            SPAN[0] = (uint32_t)span[j][3] << 17 | (uint32_t)span[j][2] << 9 | (uint32_t)span[j][1];
+            SPAN[0] = (uint32_t)span[j][3] << 19 | (uint32_t)span[j][2] << 10 | (uint32_t)span[j][1];
     }
     while (SPAN_STATUS & 0x80000000u) {
     }
