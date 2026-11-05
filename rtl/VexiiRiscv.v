@@ -232,10 +232,10 @@ module VexiiRiscv (
   wire       [0:0]    _zz_execute_ctrl2_down_LsuL1Plugin_logic_BANKS_MUXES_lane0_1_1;
   wire       [1:0]    _zz_LsuL1Plugin_logic_lsu_ctrl_refillWayNeedWriteback;
   wire       [0:0]    _zz_LsuL1Plugin_logic_lsu_ctrl_doWrite;
-  reg        [1:0]    _zz_38;
-  wire       [1:0]    _zz_39;
-  reg        [1:0]    _zz_40;
-  wire       [2:0]    _zz_41;
+  reg        [1:0]    _zz_39;
+  wire       [1:0]    _zz_40;
+  reg        [1:0]    _zz_41;
+  wire       [2:0]    _zz_42;
   wire       [1:0]    _zz_LsuL1Plugin_logic_shared_write_payload_data_dirty;
   wire       [1:0]    _zz_LsuL1Plugin_logic_shared_write_payload_data_dirty_1;
   wire       [0:0]    _zz_LsuL1Plugin_logic_waysWrite_tag_fault;
@@ -291,8 +291,8 @@ module VexiiRiscv (
   wire       [8:0]    _zz_FpuAddSharedPlugin_logic_pip_node_0_inserter_rs2_exponent;
   wire       [8:0]    _zz_FpuAddSharedPlugin_logic_pip_node_0_inserter_rs2_exponent_1;
   wire       [22:0]   _zz_FpuAddSharedPlugin_logic_pip_node_0_inserter_rs2_mantissa;
-  reg        [1:0]    _zz_42;
-  wire       [1:0]    _zz_43;
+  reg        [1:0]    _zz_43;
+  wire       [1:0]    _zz_44;
   wire       [9:0]    _zz_FpuAddSharedPlugin_logic_pip_node_0_adder_preShift_exp21;
   wire       [9:0]    _zz_FpuAddSharedPlugin_logic_pip_node_0_adder_preShift_exp21_1;
   wire       [9:0]    _zz_FpuAddSharedPlugin_logic_pip_node_0_adder_preShift_exp21_2;
@@ -488,12 +488,12 @@ module VexiiRiscv (
   wire       [0:0]    _zz__zz_FpuPackerPlugin_logic_pip_node_0_s0_FLAGS_NX_15;
   wire       [0:0]    _zz__zz_FpuPackerPlugin_logic_pip_node_0_s0_FLAGS_NX_16;
   wire       [1:0]    _zz__zz_FpuPackerPlugin_logic_pip_node_0_s0_FLAGS_NX_17;
-  wire       [2:0]    _zz_44;
-  reg        [2:0]    _zz_45;
-  wire       [2:0]    _zz_46;
-  reg        [2:0]    _zz_47;
-  wire       [2:0]    _zz_48;
-  wire       [0:0]    _zz_49;
+  wire       [2:0]    _zz_45;
+  reg        [2:0]    _zz_46;
+  wire       [2:0]    _zz_47;
+  reg        [2:0]    _zz_48;
+  wire       [2:0]    _zz_49;
+  wire       [0:0]    _zz_50;
   wire       [7:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_EXP_SUBNORMAL_1;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE;
   wire       [9:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE_1;
@@ -1466,7 +1466,6 @@ module VexiiRiscv (
   wire       [11:0]   execute_ctrl2_down_Decode_STORE_ID_lane0;
   wire                execute_ctrl2_down_LsuL1_PREFETCH_lane0;
   wire                execute_ctrl2_down_LsuL1_GUEST_lane0;
-  wire       [3:0]    execute_ctrl2_down_LsuL1_MASK_lane0;
   wire                execute_ctrl2_down_FpuFlagsWritebackPlugin_logic_FLAGS_lane0_NX;
   wire                execute_ctrl2_down_FpuFlagsWritebackPlugin_logic_FLAGS_lane0_UF;
   wire                execute_ctrl2_down_FpuFlagsWritebackPlugin_logic_FLAGS_lane0_OF;
@@ -1593,8 +1592,6 @@ module VexiiRiscv (
   reg        [46:0]   execute_ctrl3_up_early0_MulPlugin_logic_mul_VALUES_2_lane0;
   reg        [46:0]   execute_ctrl3_up_early0_MulPlugin_logic_mul_VALUES_1_lane0;
   reg        [33:0]   execute_ctrl3_up_early0_MulPlugin_logic_mul_VALUES_0_lane0;
-  reg        [3:0]    execute_ctrl3_up_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
-  reg        [31:0]   execute_ctrl3_up_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0;
   reg        [23:0]   execute_ctrl3_up_LsuL1_MIXED_ADDRESS_lane0;
   reg                 execute_ctrl3_up_FpuMulPlugin_SUB2_lane0;
   reg                 execute_ctrl3_up_FpuMulPlugin_SUB1_lane0;
@@ -1748,11 +1745,10 @@ module VexiiRiscv (
   reg        [46:0]   execute_ctrl2_up_early0_MulPlugin_logic_mul_VALUES_2_lane0;
   reg        [46:0]   execute_ctrl2_up_early0_MulPlugin_logic_mul_VALUES_1_lane0;
   reg        [33:0]   execute_ctrl2_up_early0_MulPlugin_logic_mul_VALUES_0_lane0;
-  reg        [3:0]    execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
-  reg        [31:0]   execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0;
   reg        [0:0]    execute_ctrl2_up_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALUE_lane0_plru_0;
   reg        [1:0]    execute_ctrl2_up_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALUE_lane0_dirty;
   reg                 execute_ctrl2_up_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALID_lane0;
+  reg        [3:0]    execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
   reg        [23:0]   execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_ADDRESS_lane0;
   reg                 execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_VALID_lane0;
   reg        [1:0]    execute_ctrl2_up_LsuL1Plugin_logic_BANK_BUSY_lane0;
@@ -3261,18 +3257,12 @@ module VexiiRiscv (
   wire       [31:0]   execute_ctrl1_down_RsUnsignedPlugin_RS2_FORMATED_lane0;
   wire       [31:0]   execute_ctrl1_down_RsUnsignedPlugin_RS1_FORMATED_lane0;
   wire       [31:0]   execute_ctrl3_down_LsuL1_READ_DATA_lane0;
-  wire       [31:0]   execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0;
-  wire       [3:0]    execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
-  wire       [31:0]   execute_ctrl3_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0;
-  wire       [3:0]    execute_ctrl3_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
-  wire       [1:0]    execute_ctrl3_down_LsuL1Plugin_logic_WRITE_TO_READ_HAZARDS_lane0;
-  wire       [3:0]    execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
+  wire       [31:0]   execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0;
   wire       [31:0]   execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0;
   wire                execute_ctrl3_down_LsuL1_FLUSH_HIT_lane0;
   wire                execute_ctrl3_down_LsuL1_CBM_REDO_lane0;
-  reg        [31:0]   execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0;
-  wire       [31:0]   execute_ctrl3_down_LsuL1_WRITE_DATA_lane0;
   wire       [3:0]    execute_ctrl3_down_LsuL1_MASK_lane0;
+  wire       [31:0]   execute_ctrl3_down_LsuL1_WRITE_DATA_lane0;
   wire       [23:0]   execute_ctrl3_down_LsuL1_MIXED_ADDRESS_lane0;
   wire       [0:0]    execute_ctrl3_down_LsuL1_WAIT_WRITEBACK_lane0;
   wire       [0:0]    execute_ctrl3_down_LsuL1_WAIT_REFILL_lane0;
@@ -3294,6 +3284,7 @@ module VexiiRiscv (
   wire                execute_ctrl3_down_LsuL1_EXECUTE_lane0;
   wire                execute_ctrl3_down_LsuL1_LOAD_lane0;
   wire       [1:0]    execute_ctrl3_down_LsuL1Plugin_logic_BANK_BUSY_REMAPPED_lane0;
+  wire       [1:0]    execute_ctrl3_down_LsuL1Plugin_logic_WRITE_TO_READ_HAZARDS_lane0;
   wire       [23:0]   execute_ctrl3_down_LsuL1_PHYSICAL_ADDRESS_lane0;
   wire                execute_ctrl3_down_LsuL1Plugin_logic_WAYS_TAGS_lane0_0_loaded;
   wire       [10:0]   execute_ctrl3_down_LsuL1Plugin_logic_WAYS_TAGS_lane0_0_address;
@@ -3333,8 +3324,11 @@ module VexiiRiscv (
   wire                execute_ctrl2_down_LsuL1Plugin_logic_FREEZE_HAZARD_lane0;
   wire                execute_ctrl2_LsuL1Plugin_logic_FREEZE_HAZARD_lane0_bypass;
   wire                execute_ctrl1_up_LsuL1Plugin_logic_FREEZE_HAZARD_lane0;
+  wire       [3:0]    execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
   wire       [23:0]   execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_ADDRESS_lane0;
   wire                execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_VALID_lane0;
+  wire       [3:0]    execute_ctrl2_down_LsuL1_MASK_lane0;
+  wire       [3:0]    execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
   wire       [23:0]   execute_ctrl2_down_LsuL1_PHYSICAL_ADDRESS_lane0;
   wire       [23:0]   execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_ADDRESS_lane0;
   wire                execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_VALID_lane0;
@@ -3487,7 +3481,7 @@ module VexiiRiscv (
   reg        [1:0]    LsuL1Plugin_logic_banksWrite_mask;
   reg        [9:0]    LsuL1Plugin_logic_banksWrite_address;
   reg        [63:0]   LsuL1Plugin_logic_banksWrite_writeData;
-  reg        [1:0]    LsuL1Plugin_logic_banksWrite_writeMask;
+  reg        [7:0]    LsuL1Plugin_logic_banksWrite_writeMask;
   reg        [1:0]    LsuL1Plugin_logic_waysWrite_mask;
   reg        [6:0]    LsuL1Plugin_logic_waysWrite_address;
   reg                 LsuL1Plugin_logic_waysWrite_tag_loaded;
@@ -3498,7 +3492,7 @@ module VexiiRiscv (
   wire                LsuL1Plugin_logic_banks_0_write_valid;
   wire       [9:0]    LsuL1Plugin_logic_banks_0_write_payload_address;
   wire       [63:0]   LsuL1Plugin_logic_banks_0_write_payload_data;
-  wire       [1:0]    LsuL1Plugin_logic_banks_0_write_payload_mask;
+  wire       [7:0]    LsuL1Plugin_logic_banks_0_write_payload_mask;
   reg                 LsuL1Plugin_logic_banks_0_read_cmd_valid;
   reg        [9:0]    LsuL1Plugin_logic_banks_0_read_cmd_payload;
   (* keep , syn_keep *) wire       [63:0]   LsuL1Plugin_logic_banks_0_read_rsp /* synthesis syn_keep = 1 */ ;
@@ -3506,7 +3500,7 @@ module VexiiRiscv (
   wire                LsuL1Plugin_logic_banks_1_write_valid;
   wire       [9:0]    LsuL1Plugin_logic_banks_1_write_payload_address;
   wire       [63:0]   LsuL1Plugin_logic_banks_1_write_payload_data;
-  wire       [1:0]    LsuL1Plugin_logic_banks_1_write_payload_mask;
+  wire       [7:0]    LsuL1Plugin_logic_banks_1_write_payload_mask;
   reg                 LsuL1Plugin_logic_banks_1_read_cmd_valid;
   reg        [9:0]    LsuL1Plugin_logic_banks_1_read_cmd_payload;
   (* keep , syn_keep *) wire       [63:0]   LsuL1Plugin_logic_banks_1_read_rsp /* synthesis syn_keep = 1 */ ;
@@ -3727,21 +3721,11 @@ module VexiiRiscv (
   wire                LsuL1Plugin_logic_lsu_ctrl_doRefillPush;
   wire                when_LsuL1Plugin_l979;
   wire       [2:0]    _zz_18;
-  reg        [31:0]   _zz_LsuL1Plugin_logic_banksWrite_writeData;
+  wire       [1:0]    _zz_19;
   wire                when_LsuL1Plugin_l1004;
   wire                when_LsuL1Plugin_l1004_1;
   wire       [10:0]   _zz_LsuL1Plugin_logic_waysWrite_tag_address;
   wire                when_LsuL1Plugin_l1102;
-  wire                when_LsuL1Plugin_l1109;
-  wire                when_LsuL1Plugin_l1113;
-  wire                when_LsuL1Plugin_l1113_1;
-  wire                when_LsuL1Plugin_l1113_2;
-  wire                when_LsuL1Plugin_l1113_3;
-  wire                when_LsuL1Plugin_l1109_1;
-  wire                when_LsuL1Plugin_l1113_4;
-  wire                when_LsuL1Plugin_l1113_5;
-  wire                when_LsuL1Plugin_l1113_6;
-  wire                when_LsuL1Plugin_l1113_7;
   reg        [7:0]    LsuL1Plugin_logic_initializer_counter;
   wire                LsuL1Plugin_logic_initializer_done;
   wire                when_LsuL1Plugin_l1308;
@@ -4412,7 +4396,7 @@ module VexiiRiscv (
   wire                _zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_77;
   wire                _zz_FpuUnpackerPlugin_logic_unpacker_node_1_setup_shiftBy_78;
   wire       [31:0]   FpuUnpackerPlugin_logic_unpacker_logic_shifter;
-  wire       [1:0]    _zz_27;
+  wire       [1:0]    _zz_28;
   reg                 FpuUnpackerPlugin_logic_onUnpack_firstCycle;
   wire                when_FpuUnpackerPlugin_l183;
   reg        [2:0]    FpuUnpackerPlugin_logic_onUnpack_fsmRequesters;
@@ -4695,7 +4679,6 @@ module VexiiRiscv (
   wire       [2:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_ROUNDMODE;
   wire       [2:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_ROUNDMODE_1;
   wire       [4:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_FLAGS_NX;
-  wire       [2:0]    _zz_28;
   wire       [2:0]    _zz_29;
   wire       [2:0]    _zz_30;
   wire       [2:0]    _zz_31;
@@ -4703,6 +4686,7 @@ module VexiiRiscv (
   wire       [2:0]    _zz_33;
   wire       [2:0]    _zz_34;
   wire       [2:0]    _zz_35;
+  wire       [2:0]    _zz_36;
   reg        [7:0]    _zz_FpuPackerPlugin_logic_pip_node_0_s0_EXP_SUBNORMAL;
   wire       [9:0]    _zz_when_AFix_l1203_1;
   reg        [9:0]    _zz_FpuPackerPlugin_logic_pip_node_1_s1_subnormal_EXP_DIF_PLUS_ONE;
@@ -6237,14 +6221,38 @@ module VexiiRiscv (
   `endif
 
   (* ram_style = "distributed" *) reg [21:0] BtbPlugin_logic_ras_mem_stack [0:3];
-  reg [31:0] LsuL1Plugin_logic_banks_0_mem_symbol0 [0:1023];
-  reg [31:0] LsuL1Plugin_logic_banks_0_mem_symbol1 [0:1023];
-  reg [31:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read;
-  reg [31:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1;
-  reg [31:0] LsuL1Plugin_logic_banks_1_mem_symbol0 [0:1023];
-  reg [31:0] LsuL1Plugin_logic_banks_1_mem_symbol1 [0:1023];
-  reg [31:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read;
-  reg [31:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1;
+  reg [7:0] LsuL1Plugin_logic_banks_0_mem_symbol0 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_0_mem_symbol1 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_0_mem_symbol2 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_0_mem_symbol3 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_0_mem_symbol4 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_0_mem_symbol5 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_0_mem_symbol6 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_0_mem_symbol7 [0:1023];
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_2;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_3;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_4;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_5;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_6;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_7;
+  reg [7:0] LsuL1Plugin_logic_banks_1_mem_symbol0 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_1_mem_symbol1 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_1_mem_symbol2 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_1_mem_symbol3 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_1_mem_symbol4 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_1_mem_symbol5 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_1_mem_symbol6 [0:1023];
+  reg [7:0] LsuL1Plugin_logic_banks_1_mem_symbol7 [0:1023];
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_2;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_3;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_4;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_5;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_6;
+  reg [7:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_7;
   reg [12:0] LsuL1Plugin_logic_ways_0_mem [0:127];
   reg [12:0] LsuL1Plugin_logic_ways_1_mem [0:127];
   reg [2:0] LsuL1Plugin_logic_shared_mem [0:127];
@@ -6260,7 +6268,7 @@ module VexiiRiscv (
       zz_FetchL1Plugin_logic_trapPort_payload_arg[2] = 1'b0;
     end
   endfunction
-  wire [2:0] _zz_50;
+  wire [2:0] _zz_51;
 
   assign _zz_when = (! FetchL1Plugin_logic_refill_slots_0_valid);
   assign _zz_early0_IntAluPlugin_logic_alu_result = (early0_IntAluPlugin_logic_alu_bitwise | _zz_early0_IntAluPlugin_logic_alu_result_1);
@@ -6460,9 +6468,9 @@ module VexiiRiscv (
   assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_VALUE_exponent = _zz_FpuPackerPlugin_logic_pip_node_0_s0_VALUE_exponent_1[9 : 0];
   assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_VALUE_exponent_1 = _zz_FpuPackerPlugin_logic_pip_node_0_s0_VALUE_quiet_1[13 : 4];
   assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_VALUE_mantissa = _zz_FpuPackerPlugin_logic_pip_node_0_s0_VALUE_quiet_1[38 : 14];
-  assign _zz_44 = (_zz_45 + _zz_47);
-  assign _zz_49 = FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[3];
-  assign _zz_48 = {2'd0, _zz_49};
+  assign _zz_45 = (_zz_46 + _zz_48);
+  assign _zz_50 = FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[3];
+  assign _zz_49 = {2'd0, _zz_50};
   assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_EXP_SUBNORMAL_1 = _zz_FpuPackerPlugin_logic_pip_node_0_s0_EXP_SUBNORMAL;
   assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE = FpuPackerPlugin_logic_pip_node_0_s0_VALUE_exponent;
   assign _zz_FpuPackerPlugin_logic_pip_node_0_s0_subnormal_ENABLE_2 = FpuPackerPlugin_logic_pip_node_0_s0_EXP_SUBNORMAL;
@@ -6971,13 +6979,13 @@ module VexiiRiscv (
   assign _zz_early0_ZbaPlugin_logic_execute_sh_6 = {_zz_early0_ZbaPlugin_logic_execute_sh_4,_zz_early0_ZbaPlugin_logic_execute_sh_3};
   assign _zz_execute_ctrl2_down_LsuL1Plugin_logic_BANKS_MUXES_lane0_0_1 = execute_ctrl2_down_LsuL1_MIXED_ADDRESS_lane0[2 : 2];
   assign _zz_execute_ctrl2_down_LsuL1Plugin_logic_BANKS_MUXES_lane0_1_1 = execute_ctrl2_down_LsuL1_MIXED_ADDRESS_lane0[2 : 2];
-  assign _zz_39 = {_zz_execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0_1,_zz_execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0};
-  assign _zz_41 = {_zz_18[2],_zz_18[1],_zz_18[0]};
+  assign _zz_40 = {_zz_execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0_1,_zz_execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0};
+  assign _zz_42 = {_zz_18[2],_zz_18[1],_zz_18[0]};
   assign _zz_fetch_logic_ctrls_1_down_FetchL1Plugin_logic_BANKS_MUXES_0_1 = fetch_logic_ctrls_1_down_Fetch_WORD_PC[2 : 2];
-  assign _zz_43 = {FpuAddSharedPlugin_logic_pip_node_0_inserter_GROUP_OH[1],FpuAddSharedPlugin_logic_pip_node_0_inserter_GROUP_OH[0]};
+  assign _zz_44 = {FpuAddSharedPlugin_logic_pip_node_0_inserter_GROUP_OH[1],FpuAddSharedPlugin_logic_pip_node_0_inserter_GROUP_OH[0]};
   assign _zz_LsuPlugin_logic_onCtrl_loadData_shifted_1 = execute_ctrl3_down_LsuL1_MIXED_ADDRESS_lane0[1 : 0];
   assign _zz_LsuPlugin_logic_onCtrl_loadData_shifted_3 = execute_ctrl3_down_LsuL1_MIXED_ADDRESS_lane0[1 : 1];
-  assign _zz_46 = {FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[2],FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[1],FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[0]};
+  assign _zz_47 = {FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[2],FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[1],FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[0]};
   assign _zz_WhiteboxerPlugin_logic_perf_candidatesCount_1 = DispatchPlugin_logic_candidates_0_ctx_valid;
   assign _zz_WhiteboxerPlugin_logic_perf_dispatchFeedCount_1 = decode_ctrls_1_up_LANE_SEL_0;
   assign _zz_early0_BarrelShifterPlugin_logic_shift_reversed_1 = execute_ctrl1_down_early0_SrcPlugin_SRC1_lane0[9];
@@ -7304,14 +7312,32 @@ module VexiiRiscv (
   end
 
   always @(*) begin
-    LsuL1Plugin_logic_banks_0_mem_spinal_port1 = {_zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1, _zz_LsuL1Plugin_logic_banks_0_memsymbol_read};
+    LsuL1Plugin_logic_banks_0_mem_spinal_port1 = {_zz_LsuL1Plugin_logic_banks_0_memsymbol_read_7, _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_6, _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_5, _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_4, _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_3, _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_2, _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1, _zz_LsuL1Plugin_logic_banks_0_memsymbol_read};
   end
   always @(posedge clk) begin
     if(LsuL1Plugin_logic_banks_0_write_payload_mask[0] && LsuL1Plugin_logic_banks_0_write_valid) begin
-      LsuL1Plugin_logic_banks_0_mem_symbol0[LsuL1Plugin_logic_banks_0_write_payload_address] <= LsuL1Plugin_logic_banks_0_write_payload_data[31 : 0];
+      LsuL1Plugin_logic_banks_0_mem_symbol0[LsuL1Plugin_logic_banks_0_write_payload_address] <= LsuL1Plugin_logic_banks_0_write_payload_data[7 : 0];
     end
     if(LsuL1Plugin_logic_banks_0_write_payload_mask[1] && LsuL1Plugin_logic_banks_0_write_valid) begin
-      LsuL1Plugin_logic_banks_0_mem_symbol1[LsuL1Plugin_logic_banks_0_write_payload_address] <= LsuL1Plugin_logic_banks_0_write_payload_data[63 : 32];
+      LsuL1Plugin_logic_banks_0_mem_symbol1[LsuL1Plugin_logic_banks_0_write_payload_address] <= LsuL1Plugin_logic_banks_0_write_payload_data[15 : 8];
+    end
+    if(LsuL1Plugin_logic_banks_0_write_payload_mask[2] && LsuL1Plugin_logic_banks_0_write_valid) begin
+      LsuL1Plugin_logic_banks_0_mem_symbol2[LsuL1Plugin_logic_banks_0_write_payload_address] <= LsuL1Plugin_logic_banks_0_write_payload_data[23 : 16];
+    end
+    if(LsuL1Plugin_logic_banks_0_write_payload_mask[3] && LsuL1Plugin_logic_banks_0_write_valid) begin
+      LsuL1Plugin_logic_banks_0_mem_symbol3[LsuL1Plugin_logic_banks_0_write_payload_address] <= LsuL1Plugin_logic_banks_0_write_payload_data[31 : 24];
+    end
+    if(LsuL1Plugin_logic_banks_0_write_payload_mask[4] && LsuL1Plugin_logic_banks_0_write_valid) begin
+      LsuL1Plugin_logic_banks_0_mem_symbol4[LsuL1Plugin_logic_banks_0_write_payload_address] <= LsuL1Plugin_logic_banks_0_write_payload_data[39 : 32];
+    end
+    if(LsuL1Plugin_logic_banks_0_write_payload_mask[5] && LsuL1Plugin_logic_banks_0_write_valid) begin
+      LsuL1Plugin_logic_banks_0_mem_symbol5[LsuL1Plugin_logic_banks_0_write_payload_address] <= LsuL1Plugin_logic_banks_0_write_payload_data[47 : 40];
+    end
+    if(LsuL1Plugin_logic_banks_0_write_payload_mask[6] && LsuL1Plugin_logic_banks_0_write_valid) begin
+      LsuL1Plugin_logic_banks_0_mem_symbol6[LsuL1Plugin_logic_banks_0_write_payload_address] <= LsuL1Plugin_logic_banks_0_write_payload_data[55 : 48];
+    end
+    if(LsuL1Plugin_logic_banks_0_write_payload_mask[7] && LsuL1Plugin_logic_banks_0_write_valid) begin
+      LsuL1Plugin_logic_banks_0_mem_symbol7[LsuL1Plugin_logic_banks_0_write_payload_address] <= LsuL1Plugin_logic_banks_0_write_payload_data[63 : 56];
     end
   end
 
@@ -7319,18 +7345,42 @@ module VexiiRiscv (
     if(LsuL1Plugin_logic_banks_0_read_cmd_valid) begin
       _zz_LsuL1Plugin_logic_banks_0_memsymbol_read <= LsuL1Plugin_logic_banks_0_mem_symbol0[LsuL1Plugin_logic_banks_0_read_cmd_payload];
       _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1 <= LsuL1Plugin_logic_banks_0_mem_symbol1[LsuL1Plugin_logic_banks_0_read_cmd_payload];
+      _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_2 <= LsuL1Plugin_logic_banks_0_mem_symbol2[LsuL1Plugin_logic_banks_0_read_cmd_payload];
+      _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_3 <= LsuL1Plugin_logic_banks_0_mem_symbol3[LsuL1Plugin_logic_banks_0_read_cmd_payload];
+      _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_4 <= LsuL1Plugin_logic_banks_0_mem_symbol4[LsuL1Plugin_logic_banks_0_read_cmd_payload];
+      _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_5 <= LsuL1Plugin_logic_banks_0_mem_symbol5[LsuL1Plugin_logic_banks_0_read_cmd_payload];
+      _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_6 <= LsuL1Plugin_logic_banks_0_mem_symbol6[LsuL1Plugin_logic_banks_0_read_cmd_payload];
+      _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_7 <= LsuL1Plugin_logic_banks_0_mem_symbol7[LsuL1Plugin_logic_banks_0_read_cmd_payload];
     end
   end
 
   always @(*) begin
-    LsuL1Plugin_logic_banks_1_mem_spinal_port1 = {_zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1, _zz_LsuL1Plugin_logic_banks_1_memsymbol_read};
+    LsuL1Plugin_logic_banks_1_mem_spinal_port1 = {_zz_LsuL1Plugin_logic_banks_1_memsymbol_read_7, _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_6, _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_5, _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_4, _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_3, _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_2, _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1, _zz_LsuL1Plugin_logic_banks_1_memsymbol_read};
   end
   always @(posedge clk) begin
     if(LsuL1Plugin_logic_banks_1_write_payload_mask[0] && LsuL1Plugin_logic_banks_1_write_valid) begin
-      LsuL1Plugin_logic_banks_1_mem_symbol0[LsuL1Plugin_logic_banks_1_write_payload_address] <= LsuL1Plugin_logic_banks_1_write_payload_data[31 : 0];
+      LsuL1Plugin_logic_banks_1_mem_symbol0[LsuL1Plugin_logic_banks_1_write_payload_address] <= LsuL1Plugin_logic_banks_1_write_payload_data[7 : 0];
     end
     if(LsuL1Plugin_logic_banks_1_write_payload_mask[1] && LsuL1Plugin_logic_banks_1_write_valid) begin
-      LsuL1Plugin_logic_banks_1_mem_symbol1[LsuL1Plugin_logic_banks_1_write_payload_address] <= LsuL1Plugin_logic_banks_1_write_payload_data[63 : 32];
+      LsuL1Plugin_logic_banks_1_mem_symbol1[LsuL1Plugin_logic_banks_1_write_payload_address] <= LsuL1Plugin_logic_banks_1_write_payload_data[15 : 8];
+    end
+    if(LsuL1Plugin_logic_banks_1_write_payload_mask[2] && LsuL1Plugin_logic_banks_1_write_valid) begin
+      LsuL1Plugin_logic_banks_1_mem_symbol2[LsuL1Plugin_logic_banks_1_write_payload_address] <= LsuL1Plugin_logic_banks_1_write_payload_data[23 : 16];
+    end
+    if(LsuL1Plugin_logic_banks_1_write_payload_mask[3] && LsuL1Plugin_logic_banks_1_write_valid) begin
+      LsuL1Plugin_logic_banks_1_mem_symbol3[LsuL1Plugin_logic_banks_1_write_payload_address] <= LsuL1Plugin_logic_banks_1_write_payload_data[31 : 24];
+    end
+    if(LsuL1Plugin_logic_banks_1_write_payload_mask[4] && LsuL1Plugin_logic_banks_1_write_valid) begin
+      LsuL1Plugin_logic_banks_1_mem_symbol4[LsuL1Plugin_logic_banks_1_write_payload_address] <= LsuL1Plugin_logic_banks_1_write_payload_data[39 : 32];
+    end
+    if(LsuL1Plugin_logic_banks_1_write_payload_mask[5] && LsuL1Plugin_logic_banks_1_write_valid) begin
+      LsuL1Plugin_logic_banks_1_mem_symbol5[LsuL1Plugin_logic_banks_1_write_payload_address] <= LsuL1Plugin_logic_banks_1_write_payload_data[47 : 40];
+    end
+    if(LsuL1Plugin_logic_banks_1_write_payload_mask[6] && LsuL1Plugin_logic_banks_1_write_valid) begin
+      LsuL1Plugin_logic_banks_1_mem_symbol6[LsuL1Plugin_logic_banks_1_write_payload_address] <= LsuL1Plugin_logic_banks_1_write_payload_data[55 : 48];
+    end
+    if(LsuL1Plugin_logic_banks_1_write_payload_mask[7] && LsuL1Plugin_logic_banks_1_write_valid) begin
+      LsuL1Plugin_logic_banks_1_mem_symbol7[LsuL1Plugin_logic_banks_1_write_payload_address] <= LsuL1Plugin_logic_banks_1_write_payload_data[63 : 56];
     end
   end
 
@@ -7338,6 +7388,12 @@ module VexiiRiscv (
     if(LsuL1Plugin_logic_banks_1_read_cmd_valid) begin
       _zz_LsuL1Plugin_logic_banks_1_memsymbol_read <= LsuL1Plugin_logic_banks_1_mem_symbol0[LsuL1Plugin_logic_banks_1_read_cmd_payload];
       _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1 <= LsuL1Plugin_logic_banks_1_mem_symbol1[LsuL1Plugin_logic_banks_1_read_cmd_payload];
+      _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_2 <= LsuL1Plugin_logic_banks_1_mem_symbol2[LsuL1Plugin_logic_banks_1_read_cmd_payload];
+      _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_3 <= LsuL1Plugin_logic_banks_1_mem_symbol3[LsuL1Plugin_logic_banks_1_read_cmd_payload];
+      _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_4 <= LsuL1Plugin_logic_banks_1_mem_symbol4[LsuL1Plugin_logic_banks_1_read_cmd_payload];
+      _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_5 <= LsuL1Plugin_logic_banks_1_mem_symbol5[LsuL1Plugin_logic_banks_1_read_cmd_payload];
+      _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_6 <= LsuL1Plugin_logic_banks_1_mem_symbol6[LsuL1Plugin_logic_banks_1_read_cmd_payload];
+      _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_7 <= LsuL1Plugin_logic_banks_1_mem_symbol7[LsuL1Plugin_logic_banks_1_read_cmd_payload];
     end
   end
 
@@ -7638,24 +7694,24 @@ module VexiiRiscv (
   end
 
   always @(*) begin
-    case(_zz_39)
-      2'b00 : _zz_38 = 2'b00;
-      2'b01 : _zz_38 = 2'b01;
-      2'b10 : _zz_38 = 2'b01;
-      default : _zz_38 = 2'b10;
+    case(_zz_40)
+      2'b00 : _zz_39 = 2'b00;
+      2'b01 : _zz_39 = 2'b01;
+      2'b10 : _zz_39 = 2'b01;
+      default : _zz_39 = 2'b10;
     endcase
   end
 
   always @(*) begin
-    case(_zz_41)
-      3'b000 : _zz_40 = 2'b00;
-      3'b001 : _zz_40 = 2'b01;
-      3'b010 : _zz_40 = 2'b01;
-      3'b011 : _zz_40 = 2'b10;
-      3'b100 : _zz_40 = 2'b01;
-      3'b101 : _zz_40 = 2'b10;
-      3'b110 : _zz_40 = 2'b10;
-      default : _zz_40 = 2'b11;
+    case(_zz_42)
+      3'b000 : _zz_41 = 2'b00;
+      3'b001 : _zz_41 = 2'b01;
+      3'b010 : _zz_41 = 2'b01;
+      3'b011 : _zz_41 = 2'b10;
+      3'b100 : _zz_41 = 2'b01;
+      3'b101 : _zz_41 = 2'b10;
+      3'b110 : _zz_41 = 2'b10;
+      default : _zz_41 = 2'b11;
     endcase
   end
 
@@ -7694,11 +7750,11 @@ module VexiiRiscv (
   end
 
   always @(*) begin
-    case(_zz_43)
-      2'b00 : _zz_42 = 2'b00;
-      2'b01 : _zz_42 = 2'b01;
-      2'b10 : _zz_42 = 2'b01;
-      default : _zz_42 = 2'b10;
+    case(_zz_44)
+      2'b00 : _zz_43 = 2'b00;
+      2'b01 : _zz_43 = 2'b01;
+      2'b10 : _zz_43 = 2'b01;
+      default : _zz_43 = 2'b10;
     endcase
   end
 
@@ -7719,28 +7775,28 @@ module VexiiRiscv (
   end
 
   always @(*) begin
-    case(_zz_46)
-      3'b000 : _zz_45 = _zz_28;
-      3'b001 : _zz_45 = _zz_29;
-      3'b010 : _zz_45 = _zz_30;
-      3'b011 : _zz_45 = _zz_31;
-      3'b100 : _zz_45 = _zz_32;
-      3'b101 : _zz_45 = _zz_33;
-      3'b110 : _zz_45 = _zz_34;
-      default : _zz_45 = _zz_35;
+    case(_zz_47)
+      3'b000 : _zz_46 = _zz_29;
+      3'b001 : _zz_46 = _zz_30;
+      3'b010 : _zz_46 = _zz_31;
+      3'b011 : _zz_46 = _zz_32;
+      3'b100 : _zz_46 = _zz_33;
+      3'b101 : _zz_46 = _zz_34;
+      3'b110 : _zz_46 = _zz_35;
+      default : _zz_46 = _zz_36;
     endcase
   end
 
   always @(*) begin
-    case(_zz_48)
-      3'b000 : _zz_47 = _zz_28;
-      3'b001 : _zz_47 = _zz_29;
-      3'b010 : _zz_47 = _zz_30;
-      3'b011 : _zz_47 = _zz_31;
-      3'b100 : _zz_47 = _zz_32;
-      3'b101 : _zz_47 = _zz_33;
-      3'b110 : _zz_47 = _zz_34;
-      default : _zz_47 = _zz_35;
+    case(_zz_49)
+      3'b000 : _zz_48 = _zz_29;
+      3'b001 : _zz_48 = _zz_30;
+      3'b010 : _zz_48 = _zz_31;
+      3'b011 : _zz_48 = _zz_32;
+      3'b100 : _zz_48 = _zz_33;
+      3'b101 : _zz_48 = _zz_34;
+      3'b110 : _zz_48 = _zz_35;
+      default : _zz_48 = _zz_36;
     endcase
   end
 
@@ -9625,21 +9681,26 @@ module VexiiRiscv (
     LsuL1Plugin_logic_banksWrite_writeData = 64'bxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx;
     LsuL1Plugin_logic_banksWrite_writeData = LsuL1Plugin_logic_refill_read_rspData;
     if(LsuL1Plugin_logic_lsu_ctrl_bankWriteReservation_win) begin
-      LsuL1Plugin_logic_banksWrite_writeData[31 : 0] = _zz_LsuL1Plugin_logic_banksWrite_writeData;
-      LsuL1Plugin_logic_banksWrite_writeData[63 : 32] = _zz_LsuL1Plugin_logic_banksWrite_writeData;
+      LsuL1Plugin_logic_banksWrite_writeData[31 : 0] = execute_ctrl3_down_LsuL1_WRITE_DATA_lane0;
+      LsuL1Plugin_logic_banksWrite_writeData[63 : 32] = execute_ctrl3_down_LsuL1_WRITE_DATA_lane0;
     end
   end
 
   always @(*) begin
-    LsuL1Plugin_logic_banksWrite_writeMask = 2'bxx;
-    LsuL1Plugin_logic_banksWrite_writeMask = 2'b11;
+    LsuL1Plugin_logic_banksWrite_writeMask = 8'bxxxxxxxx;
+    LsuL1Plugin_logic_banksWrite_writeMask = 8'hff;
     if(LsuL1Plugin_logic_lsu_ctrl_bankWriteReservation_win) begin
-      LsuL1Plugin_logic_banksWrite_writeMask = 2'b00;
-      LsuL1Plugin_logic_banksWrite_writeMask[execute_ctrl3_down_LsuL1_PHYSICAL_ADDRESS_lane0[2 : 2]] = 1'b1;
+      LsuL1Plugin_logic_banksWrite_writeMask = 8'h0;
+      if(_zz_19[0]) begin
+        LsuL1Plugin_logic_banksWrite_writeMask[3 : 0] = execute_ctrl3_down_LsuL1_MASK_lane0;
+      end
+      if(_zz_19[1]) begin
+        LsuL1Plugin_logic_banksWrite_writeMask[7 : 4] = execute_ctrl3_down_LsuL1_MASK_lane0;
+      end
     end
     if(LsuL1Plugin_logic_lsu_ctrl_preventSideEffects) begin
       if(LsuL1Plugin_logic_lsu_ctrl_bankWriteReservation_win) begin
-        LsuL1Plugin_logic_banksWrite_writeMask = 2'b00;
+        LsuL1Plugin_logic_banksWrite_writeMask = 8'h0;
       end
     end
   end
@@ -10034,8 +10095,8 @@ module VexiiRiscv (
   assign _zz_execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0_1 = execute_ctrl3_down_LsuL1Plugin_logic_WAYS_HITS_lane0[1];
   assign execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0 = ((_zz_execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0 ? execute_ctrl3_down_LsuL1Plugin_logic_BANKS_MUXES_lane0_0 : 32'h0) | (_zz_execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0_1 ? execute_ctrl3_down_LsuL1Plugin_logic_BANKS_MUXES_lane0_1 : 32'h0));
   always @(*) begin
-    execute_ctrl2_down_LsuL1Plugin_logic_WRITE_TO_READ_HAZARDS_lane0[0] = ((execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_VALID_lane0 && (execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_ADDRESS_lane0[23 : 2] == execute_ctrl2_down_LsuL1_PHYSICAL_ADDRESS_lane0[23 : 2])) && 1'b1);
-    execute_ctrl2_down_LsuL1Plugin_logic_WRITE_TO_READ_HAZARDS_lane0[1] = ((execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_VALID_lane0 && (execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_ADDRESS_lane0[23 : 2] == execute_ctrl2_down_LsuL1_PHYSICAL_ADDRESS_lane0[23 : 2])) && 1'b1);
+    execute_ctrl2_down_LsuL1Plugin_logic_WRITE_TO_READ_HAZARDS_lane0[0] = ((execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_VALID_lane0 && (execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_ADDRESS_lane0[23 : 2] == execute_ctrl2_down_LsuL1_PHYSICAL_ADDRESS_lane0[23 : 2])) && (|(execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0 & execute_ctrl2_down_LsuL1_MASK_lane0)));
+    execute_ctrl2_down_LsuL1Plugin_logic_WRITE_TO_READ_HAZARDS_lane0[1] = ((execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_VALID_lane0 && (execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_ADDRESS_lane0[23 : 2] == execute_ctrl2_down_LsuL1_PHYSICAL_ADDRESS_lane0[23 : 2])) && (|(execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0 & execute_ctrl2_down_LsuL1_MASK_lane0)));
   end
 
   assign execute_ctrl1_up_LsuL1Plugin_logic_FREEZE_HAZARD_lane0 = 1'b0;
@@ -10105,7 +10166,7 @@ module VexiiRiscv (
   assign LsuL1Plugin_logic_lsu_ctrl_wasDirty = (|(execute_ctrl3_down_LsuL1Plugin_logic_SHARED_lane0_dirty & execute_ctrl3_down_LsuL1Plugin_logic_WAYS_HITS_lane0));
   assign LsuL1Plugin_logic_lsu_ctrl_loadedDirties = ({execute_ctrl3_down_LsuL1Plugin_logic_WAYS_TAGS_lane0_1_loaded,execute_ctrl3_down_LsuL1Plugin_logic_WAYS_TAGS_lane0_0_loaded} & execute_ctrl3_down_LsuL1Plugin_logic_SHARED_lane0_dirty);
   assign LsuL1Plugin_logic_lsu_ctrl_refillWayWasDirty = LsuL1Plugin_logic_lsu_ctrl_loadedDirties[LsuL1Plugin_logic_lsu_ctrl_refillWayWithoutUpdate];
-  assign LsuL1Plugin_logic_lsu_ctrl_writeToReadHazard = 1'b0;
+  assign LsuL1Plugin_logic_lsu_ctrl_writeToReadHazard = (|execute_ctrl3_down_LsuL1Plugin_logic_WRITE_TO_READ_HAZARDS_lane0);
   assign LsuL1Plugin_logic_lsu_ctrl_bankNotRead = (|(execute_ctrl3_down_LsuL1Plugin_logic_BANK_BUSY_REMAPPED_lane0 & execute_ctrl3_down_LsuL1Plugin_logic_WAYS_HITS_lane0));
   assign LsuL1Plugin_logic_lsu_ctrl_loadHazard = (((execute_ctrl3_down_LsuL1_LOAD_lane0 || execute_ctrl3_down_LsuL1_EXECUTE_lane0) && (! execute_ctrl3_down_LsuL1_PREFETCH_lane0)) && (LsuL1Plugin_logic_lsu_ctrl_bankNotRead || LsuL1Plugin_logic_lsu_ctrl_writeToReadHazard));
   assign LsuL1Plugin_logic_lsu_ctrl_storeHazard = ((execute_ctrl3_down_LsuL1_STORE_lane0 && (! execute_ctrl3_down_LsuL1_PREFETCH_lane0)) && (! LsuL1Plugin_logic_lsu_ctrl_bankWriteReservation_win));
@@ -10250,13 +10311,7 @@ module VexiiRiscv (
     end
   end
 
-  always @(*) begin
-    _zz_LsuL1Plugin_logic_banksWrite_writeData[7 : 0] = (execute_ctrl3_down_LsuL1_MASK_lane0[0] ? execute_ctrl3_down_LsuL1_WRITE_DATA_lane0[7 : 0] : execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0[7 : 0]);
-    _zz_LsuL1Plugin_logic_banksWrite_writeData[15 : 8] = (execute_ctrl3_down_LsuL1_MASK_lane0[1] ? execute_ctrl3_down_LsuL1_WRITE_DATA_lane0[15 : 8] : execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0[15 : 8]);
-    _zz_LsuL1Plugin_logic_banksWrite_writeData[23 : 16] = (execute_ctrl3_down_LsuL1_MASK_lane0[2] ? execute_ctrl3_down_LsuL1_WRITE_DATA_lane0[23 : 16] : execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0[23 : 16]);
-    _zz_LsuL1Plugin_logic_banksWrite_writeData[31 : 24] = (execute_ctrl3_down_LsuL1_MASK_lane0[3] ? execute_ctrl3_down_LsuL1_WRITE_DATA_lane0[31 : 24] : execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0[31 : 24]);
-  end
-
+  assign _zz_19 = ({1'd0,1'b1} <<< execute_ctrl3_down_LsuL1_PHYSICAL_ADDRESS_lane0[2 : 2]);
   assign when_LsuL1Plugin_l1004 = execute_ctrl3_down_LsuL1Plugin_logic_WAYS_HITS_lane0[0];
   assign when_LsuL1Plugin_l1004_1 = execute_ctrl3_down_LsuL1Plugin_logic_WAYS_HITS_lane0[1];
   assign execute_ctrl3_down_LsuL1_CBM_REDO_lane0 = LsuL1Plugin_logic_lsu_ctrl_askCbm;
@@ -10267,48 +10322,7 @@ module VexiiRiscv (
   assign execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0 = execute_ctrl3_down_LsuL1_WRITE_DATA_lane0;
   assign execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0 = execute_ctrl3_down_LsuL1_MASK_lane0;
   assign when_LsuL1Plugin_l1102 = ((execute_ctrl3_down_LsuL1_SEL_lane0 && (! execute_ctrl3_down_LsuL1_HAZARD_lane0)) && (! execute_ctrl3_down_LsuL1_MISS_lane0));
-  always @(*) begin
-    execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0 = execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0;
-    if(when_LsuL1Plugin_l1109) begin
-      if(when_LsuL1Plugin_l1113) begin
-        execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0[7 : 0] = execute_ctrl3_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0[7 : 0];
-      end
-      if(when_LsuL1Plugin_l1113_1) begin
-        execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0[15 : 8] = execute_ctrl3_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0[15 : 8];
-      end
-      if(when_LsuL1Plugin_l1113_2) begin
-        execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0[23 : 16] = execute_ctrl3_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0[23 : 16];
-      end
-      if(when_LsuL1Plugin_l1113_3) begin
-        execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0[31 : 24] = execute_ctrl3_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0[31 : 24];
-      end
-    end
-    if(when_LsuL1Plugin_l1109_1) begin
-      if(when_LsuL1Plugin_l1113_4) begin
-        execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0[7 : 0] = execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0[7 : 0];
-      end
-      if(when_LsuL1Plugin_l1113_5) begin
-        execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0[15 : 8] = execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0[15 : 8];
-      end
-      if(when_LsuL1Plugin_l1113_6) begin
-        execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0[23 : 16] = execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0[23 : 16];
-      end
-      if(when_LsuL1Plugin_l1113_7) begin
-        execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0[31 : 24] = execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0[31 : 24];
-      end
-    end
-  end
-
-  assign when_LsuL1Plugin_l1109 = execute_ctrl3_down_LsuL1Plugin_logic_WRITE_TO_READ_HAZARDS_lane0[1];
-  assign when_LsuL1Plugin_l1113 = execute_ctrl3_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0[0];
-  assign when_LsuL1Plugin_l1113_1 = execute_ctrl3_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0[1];
-  assign when_LsuL1Plugin_l1113_2 = execute_ctrl3_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0[2];
-  assign when_LsuL1Plugin_l1113_3 = execute_ctrl3_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0[3];
-  assign when_LsuL1Plugin_l1109_1 = execute_ctrl3_down_LsuL1Plugin_logic_WRITE_TO_READ_HAZARDS_lane0[0];
-  assign when_LsuL1Plugin_l1113_4 = execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0[0];
-  assign when_LsuL1Plugin_l1113_5 = execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0[1];
-  assign when_LsuL1Plugin_l1113_6 = execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0[2];
-  assign when_LsuL1Plugin_l1113_7 = execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0[3];
+  assign execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0 = execute_ctrl3_down_LsuL1Plugin_logic_MUXED_DATA_lane0;
   assign execute_ctrl3_down_LsuL1_READ_DATA_lane0 = execute_ctrl3_down_LsuL1Plugin_logic_BYPASSED_DATA_lane0;
   assign LsuL1Plugin_logic_initializer_done = LsuL1Plugin_logic_initializer_counter[7];
   assign when_LsuL1Plugin_l1308 = (! LsuL1Plugin_logic_initializer_done);
@@ -10759,8 +10773,8 @@ module VexiiRiscv (
     end
   end
 
-  assign _zz_50 = zz_FetchL1Plugin_logic_trapPort_payload_arg(1'b0);
-  always @(*) FetchL1Plugin_logic_trapPort_payload_arg = _zz_50;
+  assign _zz_51 = zz_FetchL1Plugin_logic_trapPort_payload_arg(1'b0);
+  always @(*) FetchL1Plugin_logic_trapPort_payload_arg = _zz_51;
   always @(*) begin
     FetchL1Plugin_logic_ctrl_allowRefill = ((! fetch_logic_ctrls_2_down_FetchL1Plugin_logic_WAYS_HIT) && (! fetch_logic_ctrls_2_down_FetchL1Plugin_logic_HAZARD));
     if(when_FetchL1Plugin_l566) begin
@@ -11486,7 +11500,7 @@ module VexiiRiscv (
   always @(*) begin
     FpuUnpackerPlugin_logic_unpacker_results_0_valid = 1'b0;
     if(FpuUnpackerPlugin_logic_unpacker_node_2_isValid) begin
-      if(_zz_27[0]) begin
+      if(_zz_28[0]) begin
         FpuUnpackerPlugin_logic_unpacker_results_0_valid = 1'b1;
       end
     end
@@ -11497,7 +11511,7 @@ module VexiiRiscv (
   always @(*) begin
     FpuUnpackerPlugin_logic_unpacker_results_1_valid = 1'b0;
     if(FpuUnpackerPlugin_logic_unpacker_node_2_isValid) begin
-      if(_zz_27[1]) begin
+      if(_zz_28[1]) begin
         FpuUnpackerPlugin_logic_unpacker_results_1_valid = 1'b1;
       end
     end
@@ -11505,7 +11519,7 @@ module VexiiRiscv (
 
   assign FpuUnpackerPlugin_logic_unpacker_results_1_payload_data = FpuUnpackerPlugin_logic_unpacker_logic_shifter;
   assign FpuUnpackerPlugin_logic_unpacker_results_1_payload_shift = FpuUnpackerPlugin_logic_unpacker_node_2_setup_shiftBy;
-  assign _zz_27 = ({1'd0,1'b1} <<< FpuUnpackerPlugin_logic_unpacker_node_2_input_source);
+  assign _zz_28 = ({1'd0,1'b1} <<< FpuUnpackerPlugin_logic_unpacker_node_2_input_source);
   always @(*) begin
     FpuUnpackerPlugin_logic_unpacker_arbiter_io_inputs_0_valid = 1'b0;
     if(when_FpuUnpackerPlugin_l304) begin
@@ -12369,14 +12383,14 @@ module VexiiRiscv (
   assign FpuPackerPlugin_logic_pip_node_0_s0_FLAGS_NV = _zz_FpuPackerPlugin_logic_pip_node_0_s0_FLAGS_NX[4];
   assign FpuPackerPlugin_logic_pip_node_0_Decode_UOP_ID = ((((_zz_FpuPackerPlugin_logic_pip_node_0_valid ? FpuUnpackerPlugin_logic_packPort_cmd_uopId : 16'h0) | (_zz_FpuPackerPlugin_logic_pip_node_0_valid_1 ? FpuMulPlugin_logic_packPort_cmd_uopId : 16'h0)) | ((_zz_FpuPackerPlugin_logic_pip_node_0_valid_2 ? FpuSqrtPlugin_logic_packPort_cmd_uopId : 16'h0) | (_zz_FpuPackerPlugin_logic_pip_node_0_valid_3 ? FpuDivPlugin_logic_packPort_cmd_uopId : 16'h0))) | (_zz_FpuPackerPlugin_logic_pip_node_0_valid_4 ? FpuAddSharedPlugin_logic_packPort_cmd_uopId : 16'h0));
   assign FpuPackerPlugin_logic_pip_node_0_valid = (|{_zz_FpuPackerPlugin_logic_pip_node_0_valid_4,_zz_FpuPackerPlugin_logic_pip_node_0_valid_3,_zz_FpuPackerPlugin_logic_pip_node_0_valid_2,_zz_FpuPackerPlugin_logic_pip_node_0_valid_1,_zz_FpuPackerPlugin_logic_pip_node_0_valid});
-  assign _zz_28 = 3'b000;
-  assign _zz_29 = 3'b001;
+  assign _zz_29 = 3'b000;
   assign _zz_30 = 3'b001;
-  assign _zz_31 = 3'b010;
-  assign _zz_32 = 3'b001;
-  assign _zz_33 = 3'b010;
+  assign _zz_31 = 3'b001;
+  assign _zz_32 = 3'b010;
+  assign _zz_33 = 3'b001;
   assign _zz_34 = 3'b010;
-  assign _zz_35 = 3'b011;
+  assign _zz_35 = 3'b010;
+  assign _zz_36 = 3'b011;
   always @(*) begin
     FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[0] = (|{FpuDivPlugin_logic_packPort_cmd_at[0],FpuSqrtPlugin_logic_packPort_cmd_at[0],FpuUnpackerPlugin_logic_packPort_cmd_at[0]});
     FpuPackerPlugin_logic_pip_node_0_s0_GROUP_OH[1] = (|FpuMulPlugin_logic_packPort_cmd_at[0]);
@@ -16953,11 +16967,10 @@ module VexiiRiscv (
   assign execute_ctrl2_down_LsuL1Plugin_logic_BANK_BUSY_lane0 = execute_ctrl2_up_LsuL1Plugin_logic_BANK_BUSY_lane0;
   assign execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_VALID_lane0 = execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_VALID_lane0;
   assign execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_ADDRESS_lane0 = execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_ADDRESS_lane0;
+  assign execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0 = execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
   assign execute_ctrl2_down_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALID_lane0 = execute_ctrl2_up_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALID_lane0;
   assign execute_ctrl2_down_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALUE_lane0_plru_0 = execute_ctrl2_up_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALUE_lane0_plru_0;
   assign execute_ctrl2_down_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALUE_lane0_dirty = execute_ctrl2_up_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALUE_lane0_dirty;
-  assign execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0 = execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0;
-  assign execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0 = execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
   assign execute_ctrl2_down_early0_MulPlugin_logic_mul_VALUES_0_lane0 = execute_ctrl2_up_early0_MulPlugin_logic_mul_VALUES_0_lane0;
   assign execute_ctrl2_down_early0_MulPlugin_logic_mul_VALUES_1_lane0 = execute_ctrl2_up_early0_MulPlugin_logic_mul_VALUES_1_lane0;
   assign execute_ctrl2_down_early0_MulPlugin_logic_mul_VALUES_2_lane0 = execute_ctrl2_up_early0_MulPlugin_logic_mul_VALUES_2_lane0;
@@ -17064,8 +17077,6 @@ module VexiiRiscv (
   assign execute_ctrl3_down_FpuMulPlugin_SUB1_lane0 = execute_ctrl3_up_FpuMulPlugin_SUB1_lane0;
   assign execute_ctrl3_down_FpuMulPlugin_SUB2_lane0 = execute_ctrl3_up_FpuMulPlugin_SUB2_lane0;
   assign execute_ctrl3_down_LsuL1_MIXED_ADDRESS_lane0 = execute_ctrl3_up_LsuL1_MIXED_ADDRESS_lane0;
-  assign execute_ctrl3_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0 = execute_ctrl3_up_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0;
-  assign execute_ctrl3_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0 = execute_ctrl3_up_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
   assign execute_ctrl3_down_early0_MulPlugin_logic_mul_VALUES_0_lane0 = execute_ctrl3_up_early0_MulPlugin_logic_mul_VALUES_0_lane0;
   assign execute_ctrl3_down_early0_MulPlugin_logic_mul_VALUES_1_lane0 = execute_ctrl3_up_early0_MulPlugin_logic_mul_VALUES_1_lane0;
   assign execute_ctrl3_down_early0_MulPlugin_logic_mul_VALUES_2_lane0 = execute_ctrl3_up_early0_MulPlugin_logic_mul_VALUES_2_lane0;
@@ -17824,9 +17835,9 @@ module VexiiRiscv (
       if(execute_ctrl3_down_LsuL1_SEL_lane0) begin
         `ifndef SYNTHESIS
           `ifdef FORMAL
-            assert((_zz_38 <= 2'b01)); // LsuL1Plugin.scala:L952
+            assert((_zz_39 <= 2'b01)); // LsuL1Plugin.scala:L952
           `else
-            if(!(_zz_38 <= 2'b01)) begin
+            if(!(_zz_39 <= 2'b01)) begin
               $display("FAILURE Multiple way hit ???"); // LsuL1Plugin.scala:L952
               $finish;
             end
@@ -17836,9 +17847,9 @@ module VexiiRiscv (
       if(when_LsuL1Plugin_l979) begin
         `ifndef SYNTHESIS
           `ifdef FORMAL
-            assert((_zz_40 < 2'b10)); // LsuL1Plugin.scala:L980
+            assert((_zz_41 < 2'b10)); // LsuL1Plugin.scala:L980
           `else
-            if(!(_zz_40 < 2'b10)) begin
+            if(!(_zz_41 < 2'b10)) begin
               $display("FAILURE "); // LsuL1Plugin.scala:L980
               $finish;
             end
@@ -17942,9 +17953,9 @@ module VexiiRiscv (
       if(FpuAddSharedPlugin_logic_pip_node_0_isValid) begin
         `ifndef SYNTHESIS
           `ifdef FORMAL
-            assert((_zz_42 <= 2'b01)); // FpuAddSharedPlugin.scala:L108
+            assert((_zz_43 <= 2'b01)); // FpuAddSharedPlugin.scala:L108
           `else
-            if(!(_zz_42 <= 2'b01)) begin
+            if(!(_zz_43 <= 2'b01)) begin
               $display("FAILURE "); // FpuAddSharedPlugin.scala:L108
               $finish;
             end
@@ -18024,9 +18035,9 @@ module VexiiRiscv (
       end
       `ifndef SYNTHESIS
         `ifdef FORMAL
-          assert((_zz_44 <= 3'b001)); // FpuPackerPlugin.scala:L105
+          assert((_zz_45 <= 3'b001)); // FpuPackerPlugin.scala:L105
         `else
-          if(!(_zz_44 <= 3'b001)) begin
+          if(!(_zz_45 <= 3'b001)) begin
             $display("FAILURE Packing GROUP_OH failure"); // FpuPackerPlugin.scala:L105
             $finish;
           end
@@ -19084,11 +19095,10 @@ module VexiiRiscv (
       execute_ctrl2_up_LsuL1Plugin_logic_BANK_BUSY_lane0 <= execute_ctrl1_down_LsuL1Plugin_logic_BANK_BUSY_lane0;
       execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_VALID_lane0 <= execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_VALID_lane0;
       execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_ADDRESS_lane0 <= execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_ADDRESS_lane0;
+      execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0 <= execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
       execute_ctrl2_up_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALID_lane0 <= execute_ctrl1_down_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALID_lane0;
       execute_ctrl2_up_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALUE_lane0_plru_0 <= execute_ctrl1_down_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALUE_lane0_plru_0;
       execute_ctrl2_up_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALUE_lane0_dirty <= execute_ctrl1_down_LsuL1Plugin_logic_lsu_rt0_SHARED_BYPASS_VALUE_lane0_dirty;
-      execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0 <= execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0;
-      execute_ctrl2_up_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0 <= execute_ctrl1_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
       execute_ctrl2_up_early0_MulPlugin_logic_mul_VALUES_0_lane0 <= execute_ctrl1_down_early0_MulPlugin_logic_mul_VALUES_0_lane0;
       execute_ctrl2_up_early0_MulPlugin_logic_mul_VALUES_1_lane0 <= execute_ctrl1_down_early0_MulPlugin_logic_mul_VALUES_1_lane0;
       execute_ctrl2_up_early0_MulPlugin_logic_mul_VALUES_2_lane0 <= execute_ctrl1_down_early0_MulPlugin_logic_mul_VALUES_2_lane0;
@@ -19210,8 +19220,6 @@ module VexiiRiscv (
       execute_ctrl3_up_FpuFlagsWritebackPlugin_logic_FLAGS_lane0_DZ <= execute_ctrl2_down_FpuFlagsWritebackPlugin_logic_FLAGS_lane0_DZ;
       execute_ctrl3_up_FpuFlagsWritebackPlugin_logic_FLAGS_lane0_NV <= execute_ctrl2_down_FpuFlagsWritebackPlugin_logic_FLAGS_lane0_NV;
       execute_ctrl3_up_LsuL1_MIXED_ADDRESS_lane0 <= execute_ctrl2_down_LsuL1_MIXED_ADDRESS_lane0;
-      execute_ctrl3_up_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0 <= execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_DATA_lane0;
-      execute_ctrl3_up_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0 <= execute_ctrl2_down_LsuL1Plugin_logic_EVENT_WRITE_MASK_lane0;
       execute_ctrl3_up_early0_MulPlugin_logic_mul_VALUES_0_lane0 <= execute_ctrl2_down_early0_MulPlugin_logic_mul_VALUES_0_lane0;
       execute_ctrl3_up_early0_MulPlugin_logic_mul_VALUES_1_lane0 <= execute_ctrl2_down_early0_MulPlugin_logic_mul_VALUES_1_lane0;
       execute_ctrl3_up_early0_MulPlugin_logic_mul_VALUES_2_lane0 <= execute_ctrl2_down_early0_MulPlugin_logic_mul_VALUES_2_lane0;
