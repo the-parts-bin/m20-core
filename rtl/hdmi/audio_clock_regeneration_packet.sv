@@ -8,7 +8,7 @@ module audio_clock_regeneration_packet(
 );
   // See Section 7.2.3, values derived from "Other" row in Tables 7-1, 7-2, 7-3.
   localparam bit [19:0] N = 6144;
-  localparam bit [19:0] CTS = 27000;   // 27 MHz pixel clock, 48 kHz
+  localparam bit [19:0] CTS = 74250;   // 74.25 MHz pixel clock, 48 kHz
 
   // "An HDMI Sink shall ignore bytes HB1 and HB2 of the Audio Clock Regeneration Packet header."
   assign header = {8'h00, 8'h00, 8'h01};

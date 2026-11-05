@@ -6,8 +6,8 @@
 //Device: GW2AR-18C
 //Created Time: Fri Aug 18 09:26:02 2023
 
-// Edited by hand: fed from the 27 MHz crystal, 27 * 5 = 135 MHz (VCO
-// 540 MHz): the TMDS bit clock for 720x480 (27 MHz pixel clock, DDR 10:1).
+// Edited by hand: fed from the 27 MHz crystal, 27 * 55 / 4 = 371.25 MHz (VCO
+// 742.5 MHz): the TMDS bit clock for 1280x720 (74.25 MHz pixel clock, DDR 10:1).
 module pll_hdmi (clkout, clkin);
 
 output clkout;
@@ -41,11 +41,11 @@ rPLL rpll_inst (
 
 defparam rpll_inst.FCLKIN = "27";
 defparam rpll_inst.DYN_IDIV_SEL = "false";
-defparam rpll_inst.IDIV_SEL = 0;
+defparam rpll_inst.IDIV_SEL = 3;
 defparam rpll_inst.DYN_FBDIV_SEL = "false";
-defparam rpll_inst.FBDIV_SEL = 4;
+defparam rpll_inst.FBDIV_SEL = 54;
 defparam rpll_inst.DYN_ODIV_SEL = "false";
-defparam rpll_inst.ODIV_SEL = 4;
+defparam rpll_inst.ODIV_SEL = 2;
 defparam rpll_inst.PSDA_SEL = "0000";
 defparam rpll_inst.DYN_DA_EN = "true";
 defparam rpll_inst.DUTYDA_SEL = "1000";

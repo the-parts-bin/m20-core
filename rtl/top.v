@@ -63,8 +63,8 @@ module top (
   wire system_clk;      // 108 MHz  (SDRAM controller)
   wire sdram_clk;       // 108 MHz  (SDRAM clock pin, phase-shifted)
   wire usb_clk;         // 12 MHz   (USB HID host core: system_clk / 9)
-  wire hdmi_bit_clk;    // 135 MHz  (TMDS, DDR 10:1)
-  wire pixel_clk;       // 27 MHz   (hdmi_bit_clk / 5: video, audio)
+  wire hdmi_bit_clk;    // 371.25 MHz  (TMDS, DDR 10:1)
+  wire pixel_clk;       // 74.25 MHz   (hdmi_bit_clk / 5: video, audio)
   wire cpu_clk;         // 54 MHz   (system_clk / 2: CPU, I/O)
   wire hdmi_pixel_clk = pixel_clk;
   wire pll_lock;

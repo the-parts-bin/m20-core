@@ -149,6 +149,11 @@ module tb;
   // Fast UART (the divider register, 8 clocks per bit) so the program
   // doesn't wait on real 115200 baud timing.
   initial force dut.UART.div = 16'd8;
+  defparam dut.video.ACTIVE_W = ACTIVE_W;
+  defparam dut.video.FRAME_W = FRAME_W;
+  defparam dut.video.FETCH_X = 736;
+  defparam dut.video.AUDIO_X0 = 744;
+  defparam dut.video.AUDIO_X1 = 840;
   defparam dut.video.ACTIVE_H = ACTIVE_H;
   defparam dut.video.FRAME_H = FRAME_H;
 

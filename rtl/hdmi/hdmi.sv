@@ -42,16 +42,16 @@ module hdmi(
   logic [9:0]vsync_pulse_size;
   logic invert;
 
-  // 720 x 480 59.94 Hz (CEA-861 format 2/3), 27 MHz pixel clock
-  assign frame_width = 858;
-  assign frame_height = 525;
-  assign screen_width = 720;
-  assign screen_height = 480;
-  assign hsync_pulse_start = 16;
-  assign hsync_pulse_size = 62;
-  assign vsync_pulse_start = 9;
-  assign vsync_pulse_size = 6;
-  assign invert = 1;
+  // 1280 x 720 60 Hz (CEA-861 format 4), 74.25 MHz pixel clock
+  assign frame_width = 1650;
+  assign frame_height = 750;
+  assign screen_width = 1280;
+  assign screen_height = 720;
+  assign hsync_pulse_start = 110;
+  assign hsync_pulse_size = 40;
+  assign vsync_pulse_start = 5;
+  assign vsync_pulse_size = 5;
+  assign invert = 0;
 
   // One cycle per pixel (clk_pixel): cx is the pixel position.
   logic [10:0]rcx;

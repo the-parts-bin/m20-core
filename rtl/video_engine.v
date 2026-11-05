@@ -1,4 +1,4 @@
-// Scanout and audio, on the pixel clock (27 MHz, 720x480 59.94 Hz).
+// Scanout and audio, on the pixel clock (74.25 MHz, 1280x720 60 Hz).
 //
 // Video: every visible line comes from a 32-bit entry in the per-line table
 // in video RAM (vram.v, word TABLE_WORD + line):
@@ -36,13 +36,13 @@
 // depth: 16 bpp by 1 (line buffer read), 8 bpp by 2 (line buffer, then
 // palette).
 module video_engine #(
-  parameter ACTIVE_W = 720,
-  parameter FRAME_W  = 858,
-  parameter ACTIVE_H = 480,
-  parameter FRAME_H  = 525,
-  parameter FETCH_X  = 736,
-  parameter AUDIO_X0 = 744,
-  parameter AUDIO_X1 = 840
+  parameter ACTIVE_W = 1280,
+  parameter FRAME_W  = 1650,
+  parameter ACTIVE_H = 720,
+  parameter FRAME_H  = 750,
+  parameter FETCH_X  = 1296,
+  parameter AUDIO_X0 = 1304,
+  parameter AUDIO_X1 = 1400
 ) (
   input  wire        clk,
   input  wire        rst,
@@ -344,12 +344,13 @@ module video_engine #(
   end
 
   // -------------------------------------------------------------------
-  // Audio: a packet of 2 samples every 1125 cycles (24 kHz). The next
+  // Audio: a packet of 2 samples every 3093.75 cycles (24 kHz): a fractional
+  // divider adds 4 per cycle, out of 12375. The next
   // pair is fetched from hr_ram in the audio window (at most one line
-  // away, 858 cycles).
+  // away, 1650 cycles).
   // -------------------------------------------------------------------
-  reg [10:0] aud_acc;
-  wire aud_tick = aud_acc == 11'd1124;
+  reg [13:0] aud_acc;
+  wire aud_tick = aud_acc >= 14'd12371;
   reg        need_pair, pair_valid;
   reg [63:0] next_pair;
   wire in_window = cx >= AUDIO_X0 && cx < AUDIO_X1;
@@ -359,7 +360,7 @@ module video_engine #(
     irq_audio_a <= 1'b0;
     irq_audio_b <= 1'b0;
     if (rst) begin
-      aud_acc <= 11'd0;
+      aud_acc <= 14'd0;
       audio_ready <= 1'b0;
       audio_pair <= 64'd0;
       audio_frame_counter <= 7'd0;
@@ -369,7 +370,7 @@ module video_engine #(
       need_pair <= 1'b0;
       pair_valid <= 1'b0;
     end else begin
-      aud_acc <= aud_tick ? 11'd0 : aud_acc + 11'd1;
+      aud_acc <= aud_tick ? aud_acc + 14'd4 - 14'd12375 : aud_acc + 14'd4;
 
       if (aud_tick) begin
         audio_pair <= (audio_enable && pair_valid) ? next_pair : 64'd0;

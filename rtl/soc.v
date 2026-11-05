@@ -36,7 +36,7 @@
 //       0x430014                : AUDIO_PTR_B aligned, interleaved space) of
 //                                 1 KB of samples; writing one DMAs it
 //                                 into that half
-//       0x430018                : VIDEO_HWIN  bits 9:0 first column, 25:16
+//       0x430018                : VIDEO_HWIN  bits 10:0 first column, 26:16
 //                                 end column of 2x lines (reset 40, 680)
 //       0x440000   - 0x44000C   : video x_cnt, y_cnt, frame_cnt, clock_cnt
 //       0x450000                : SPI_DATA    write: send a byte; read: the
@@ -655,7 +655,7 @@ module soc #(
   // Video/audio control registers (cpu_clk domain) and their crossings
   // -------------------------------------------------------------------
   reg        video_enable, audio_enable;
-  reg [9:0]  video_hstart, video_hend;   // (a line is 858 pixels)
+  reg [10:0] video_hstart, video_hend;   // (a line is 1650 pixels)
   reg [3:0]  irq_pending, irq_enable;
   reg [22:8] audio_ptr_a, audio_ptr_b;  // PSRAM offsets of 256-byte blocks
   reg        audio_ptr_a_toggle, audio_ptr_b_toggle;
@@ -682,8 +682,8 @@ module soc #(
   always @(posedge cpu_clk) begin
     if (~rst_n) begin
       video_enable <= 1'b0;
-      video_hstart <= 10'd40;
-      video_hend <= 10'd680;
+      video_hstart <= 11'd0;
+      video_hend <= 11'd1280;
       audio_enable <= 1'b0;
       irq_pending <= 4'b0000;
       irq_enable <= 4'b0000;
@@ -701,7 +701,7 @@ module soc #(
           3'd3: audio_enable <= mem_wdata[0];
           3'd4: begin audio_ptr_a <= mem_wdata[22:8]; audio_ptr_a_toggle <= ~audio_ptr_a_toggle; end
           3'd5: begin audio_ptr_b <= mem_wdata[22:8]; audio_ptr_b_toggle <= ~audio_ptr_b_toggle; end
-          3'd6: begin video_hstart <= mem_wdata[9:0]; video_hend <= mem_wdata[25:16]; end
+          3'd6: begin video_hstart <= mem_wdata[10:0]; video_hend <= mem_wdata[26:16]; end
           default: ;
         endcase
       end
@@ -714,7 +714,7 @@ module soc #(
                            ctrl_reg == 3'd3 ? {31'd0, audio_enable} :
                            ctrl_reg == 3'd4 ? {9'd0, audio_ptr_a, 8'd0} :
                            ctrl_reg == 3'd5 ? {9'd0, audio_ptr_b, 8'd0} :
-                           ctrl_reg == 3'd6 ? {6'd0, video_hend, 6'd0, video_hstart} :
+                           ctrl_reg == 3'd6 ? {5'd0, video_hend, 5'd0, video_hstart} :
                                               32'd0;
 
   assign mem_rdata = is_uart  ? uart_rdata :
@@ -859,8 +859,8 @@ module soc #(
     .cy(y_cnt),
     .cy_next(y_cnt_next),
     .video_enable(video_enable_pix),
-    .hstart({2'b00, video_hstart}),
-    .hend({2'b00, video_hend}),
+    .hstart({1'b0, video_hstart}),
+    .hend({1'b0, video_hend}),
     .audio_enable(audio_enable_pix),
     .audio_refill_a(audio_refill_a),
     .audio_refill_b(audio_refill_b),

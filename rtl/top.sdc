@@ -3,7 +3,7 @@ create_clock -name clk_osc -period 37.037 -waveform {0 18.518} [get_ports {ext_c
 // pll_main (see top.v): system_clk = 27 * 4 = 108 MHz (SDRAM controller),
 // clkoutp the same for the SDRAM's clock pin; system_clk / 9 = 12 MHz for
 // the USB core, from a counter (a clock of its own, below). pll_hdmi:
-// hdmi_bit_clk = 27 * 5 = 135 MHz, and the pixel clock = hdmi_bit_clk / 5
+// hdmi_bit_clk = 27 * 55 / 4 = 371.25 MHz, and the pixel clock = hdmi_bit_clk / 5
 // through a CLKDIV.
 create_generated_clock -name clk_sys -source [get_ports {ext_clk}] -master_clock clk_osc -multiply_by 4 [get_pins {pll_main_instance/rpll_inst/CLKOUT}]
 // CPU: system_clk / 2 through a CLKDIV, in the same group as the
@@ -14,7 +14,7 @@ create_generated_clock -name clk_cpu -source [get_pins {pll_main_instance/rpll_i
 // register's output net, as the timing report names it). (Only with the
 // USB host, soc.v's M20_USB: the net is swept without it.)
 create_clock -name clk_usb -period 83.333 [get_nets {usb_clk_r}]
-create_generated_clock -name clk_hdmi_bit -source [get_ports {ext_clk}] -master_clock clk_osc -multiply_by 5 [get_pins {pll_hdmi_instance/rpll_inst/CLKOUT}]
+create_generated_clock -name clk_hdmi_bit -source [get_ports {ext_clk}] -master_clock clk_osc -multiply_by 55 -divide_by 4 [get_pins {pll_hdmi_instance/rpll_inst/CLKOUT}]
 create_generated_clock -name clk_pix -source [get_pins {pll_hdmi_instance/rpll_inst/CLKOUT}] -master_clock clk_hdmi_bit -divide_by 5 [get_pins {pixel_div/CLKOUT}]
 
 // Unrelated groups: the oscillator itself (heartbeat LED only); the CPU
