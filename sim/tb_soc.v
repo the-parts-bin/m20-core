@@ -309,6 +309,34 @@ module tb;
     la_p <= dut.line_ack_toggle;
   end
 
+  // fw_ww's condition, counted: a partial store at the data L1's control stage
+  // while a writeback took the read of the bank it hits (LsuL1Plugin's bankNotRead)
+`ifdef WW_PROBE
+  integer ww_hits = 0, ww_wb = 0;
+  always @(posedge dut.cpu_clk) begin
+    if (dut.CPU.LsuL1Plugin_logic_banks_0_usedByWriteback || dut.CPU.LsuL1Plugin_logic_banks_1_usedByWriteback) ww_wb = ww_wb + 1;
+    if (dut.CPU.execute_ctrl3_down_LsuL1_SEL_lane0 && dut.CPU.execute_ctrl3_down_LsuL1_STORE_lane0
+        && dut.CPU.execute_ctrl3_down_LsuL1_MASK_lane0 != 4'hF
+        && dut.CPU.LsuL1Plugin_logic_lsu_ctrl_bankNotRead) begin
+      ww_hits = ww_hits + 1;
+      if (ww_hits <= 4) $display("%t ww: partial store on a busy bank, %0d", $realtime, ww_hits);
+    end
+  end
+  integer ww_n = 0;
+  integer ww_rec = 0;
+  always @(posedge dut.cpu_clk) if ($realtime > 7000000.0 && ww_n < 1200) begin
+   if (dut.CPU.LsuL1Plugin_logic_banks_0_usedByWriteback || dut.CPU.LsuL1Plugin_logic_banks_1_usedByWriteback) ww_rec = 14;
+   if (ww_rec > 0) begin
+    ww_rec = ww_rec - 1;
+    ww_n = ww_n + 1;
+    $display("c wb %b%b sel %b st %b ld %b pf %b mask %h hits %b busy %b frz %b adr %h", dut.CPU.LsuL1Plugin_logic_banks_1_usedByWriteback, dut.CPU.LsuL1Plugin_logic_banks_0_usedByWriteback,
+      dut.CPU.execute_ctrl3_down_LsuL1_SEL_lane0, dut.CPU.execute_ctrl3_down_LsuL1_STORE_lane0, dut.CPU.execute_ctrl3_down_LsuL1_LOAD_lane0, dut.CPU.execute_ctrl3_down_LsuL1_PREFETCH_lane0,
+      dut.CPU.execute_ctrl3_down_LsuL1_MASK_lane0, dut.CPU.execute_ctrl3_down_LsuL1Plugin_logic_WAYS_HITS_lane0, dut.CPU.execute_ctrl3_down_LsuL1Plugin_logic_BANK_BUSY_REMAPPED_lane0, dut.CPU.execute_freeze_valid, dut.CPU.execute_ctrl3_down_LsuL1_MIXED_ADDRESS_lane0);
+   end
+  end
+  final $display("ww probe: %0d partial stores on a busy bank, %0d writeback read cycles", ww_hits, ww_wb);
+`endif
+
   // +status: the SDRAM controller's and the bridge's state every 2 ms
   initial if ($test$plusargs("status")) forever begin
     #2000000;
