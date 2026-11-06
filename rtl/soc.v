@@ -635,18 +635,21 @@ module soc #(
   reg  [3:0] sdram_phase_r;
   reg  [1:0] sdram_rd_extra;
   reg        sdram_reinit;
+  reg  [2:0] sdram_dly;      // {value, down, dynamic}: the read data's IODELAYs
   wire       sdram_init_done;
   assign sdram_ready = sdram_init_done;
   assign sdram_phase = sdram_phase_r;
   always @(posedge cpu_clk) begin
     sdram_reinit <= 1'b0;
     if (~rst_n) begin
-      sdram_phase_r  <= 4'd8;
-      sdram_rd_extra <= 2'd0;
+      sdram_phase_r  <= 4'd7;
+      sdram_rd_extra <= 2'd1;
+      sdram_dly      <= 3'd0;
     end else if (is_sdram && mem_write) begin
       sdram_phase_r  <= mem_wdata[3:0];
       sdram_rd_extra <= mem_wdata[5:4];
       sdram_reinit   <= mem_wdata[8];
+      sdram_dly      <= mem_wdata[18:16];
     end
   end
   wire [31:0] sdram_rdata = {15'd0, sdram_init_done, 10'd0, sdram_rd_extra, sdram_phase_r};
@@ -907,6 +910,7 @@ module soc #(
     .rst_n(rst_n_ctl),
 
     .rd_extra(sdram_rd_extra),
+    .dly_dyn(sdram_dly[0]), .dly_down(sdram_dly[1]), .dly_value(sdram_dly[2]),
     .reinit(sdram_reinit),
     .init_done(sdram_init_done),
 
