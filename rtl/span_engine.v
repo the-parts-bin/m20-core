@@ -96,6 +96,7 @@ module span_engine (
   reg [9:0]  fb_stride, zb_stride;
   reg [7:0]  pal_wa;
   reg [23:0] pal [0:255];        // the palette, RGB888: block RAM
+  wire pal_we = reg_we && reg_sel == 3'd5;
   always @(posedge cpu_clk) begin
     if (reg_we) case (reg_sel)
       3'd0: fb_base <= reg_data[22:0];
@@ -139,16 +140,18 @@ module span_engine (
   wire [8:0]  lm_k;
   reg  [63:0] lm_word;
   reg  [2:0]  lm_byte;
-  always @(posedge cpu_clk) begin
-    lm_word <= lmram[lm_k[8:3]];
-    lm_byte <= lm_k[2:0];
-  end
   wire [7:0]  lm_q = lm_word >> {lm_byte, 3'b000};
   reg  [2:0]  lm_left;       // lightmap lines still to load
   reg  [16:0] lm_line;       // the next one
   reg  [16:0] lm_base;       // LIT_B's line
   reg  [2:0]  lm_idx;        // where it goes
   wire        lm_loading = lm_left != 3'd0;
+  // (No read during a load: block RAM mustn't read the address it's writing,
+  // UG285, and no span runs then.)
+  always @(posedge cpu_clk) begin
+    if (!lm_loading) lm_word <= lmram[lm_k[8:3]];
+    lm_byte <= lm_k[2:0];
+  end
 
   // span_core
   reg         span_valid;
@@ -306,7 +309,7 @@ module span_engine (
     // stage before holds a different pixel.)
     if (!stall) begin
       tdata_q <= tdata[{t_idx, t_addr[5:3]}];
-      pal_q <= pal[d_texel];
+      if (!pal_we) pal_q <= pal[d_texel];   // (written with the engine idle: UG285)
       e_r <= pal_q[23:16] * c_scale;
       e_g <= pal_q[15:8] * c_scale;
       e_b <= pal_q[7:0] * c_scale;
