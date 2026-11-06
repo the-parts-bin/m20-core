@@ -146,7 +146,15 @@ module sdram_ctrl #(
   reg  line_busy;
   wire line_pending = (line_req_now != line_ack_toggle) && !line_busy;
   reg  eng_busy;
-  wire eng_pending = (eng_req_toggle != eng_ack_toggle) && !eng_busy;
+  // Through a flop like the lines' requests: eng_write and eng_addr are
+  // sampled while pending, and launched on the same clock as the toggle, so
+  // they get a clock more to arrive than it does.
+  reg  eng_req_s;
+  always @(posedge system_clk or negedge rst_n) begin
+    if (~rst_n) eng_req_s <= 1'b0;
+    else        eng_req_s <= eng_req_toggle;
+  end
+  wire eng_pending = (eng_req_s != eng_ack_toggle) && !eng_busy;
 
   reg [15:0] dma_psram_cur;
   reg [4:0]  dma_hr_cur;
