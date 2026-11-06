@@ -4,7 +4,7 @@ set_option -output_base_name m20
 set_option -verilog_std sysv2017
 # Higher-effort place & route (from the m9b, where the defaults missed
 # timing; not re-checked on the GW2AR-18 yet).
-set_option -place_option 0
+set_option -place_option 1
 set_option -route_option 2
 # The SPI flash sits on the MSPI configuration pins (59-62): use them as
 # ordinary I/O once configured (the FPGA has loaded its bitstream by then).
