@@ -120,13 +120,13 @@ module VexiiRiscv (
   wire       [21:0]   BtbPlugin_logic_ras_mem_stack_spinal_port0;
   reg        [63:0]   LsuL1Plugin_logic_banks_0_mem_spinal_port1;
   reg        [63:0]   LsuL1Plugin_logic_banks_1_mem_spinal_port1;
-  reg        [12:0]   LsuL1Plugin_logic_ways_0_mem_spinal_port1;
-  reg        [12:0]   LsuL1Plugin_logic_ways_1_mem_spinal_port1;
-  reg        [2:0]    LsuL1Plugin_logic_shared_mem_spinal_port1;
+  wire        [12:0]   LsuL1Plugin_logic_ways_0_mem_spinal_port1;
+  wire        [12:0]   LsuL1Plugin_logic_ways_1_mem_spinal_port1;
+  wire        [2:0]    LsuL1Plugin_logic_shared_mem_spinal_port1;
   reg        [63:0]   LsuL1Plugin_logic_writeback_victimBuffer_spinal_port1;
-  reg        [63:0]   FetchL1Plugin_logic_banks_0_mem_spinal_port1;
-  reg        [12:0]   FetchL1Plugin_logic_ways_0_mem_spinal_port1;
-  reg        [35:0]   BtbPlugin_logic_mem_spinal_port1;
+  wire        [63:0]   FetchL1Plugin_logic_banks_0_mem_spinal_port1;
+  wire        [12:0]   FetchL1Plugin_logic_ways_0_mem_spinal_port1;
+  wire        [35:0]   BtbPlugin_logic_mem_spinal_port1;
   reg        [31:0]   CsrRamPlugin_logic_mem_spinal_port1;
   wire                LsuL1Plugin_logic_bus_toWishbone_arbiter_arbiter_io_inputs_0_ready;
   wire                LsuL1Plugin_logic_bus_toWishbone_arbiter_arbiter_io_inputs_1_ready;
@@ -6239,12 +6239,12 @@ module VexiiRiscv (
   (* ram_style = "distributed" *) reg [21:0] BtbPlugin_logic_ras_mem_stack [0:3];
   reg [31:0] LsuL1Plugin_logic_banks_0_mem_symbol0 [0:1023];
   reg [31:0] LsuL1Plugin_logic_banks_0_mem_symbol1 [0:1023];
-  reg [31:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read;
-  reg [31:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1;
+  wire [31:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read;
+  wire [31:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1;
   reg [31:0] LsuL1Plugin_logic_banks_1_mem_symbol0 [0:1023];
   reg [31:0] LsuL1Plugin_logic_banks_1_mem_symbol1 [0:1023];
-  reg [31:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read;
-  reg [31:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1;
+  wire [31:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read;
+  wire [31:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1;
   reg [12:0] LsuL1Plugin_logic_ways_0_mem [0:127];
   reg [12:0] LsuL1Plugin_logic_ways_1_mem [0:127];
   reg [2:0] LsuL1Plugin_logic_shared_mem [0:127];
@@ -7303,22 +7303,122 @@ module VexiiRiscv (
     end
   end
 
+  // safe_ram: see tools/vexii_safe_ram.py
+  reg LsuL1Plugin_logic_banks_0_mem_symbol0_pw = 1'b0;
+  reg [9:0] LsuL1Plugin_logic_banks_0_mem_symbol0_pa;
+  reg [31:0] LsuL1Plugin_logic_banks_0_mem_symbol0_pd;
+  wire LsuL1Plugin_logic_banks_0_mem_symbol0_hit = LsuL1Plugin_logic_banks_0_mem_symbol0_pw && LsuL1Plugin_logic_banks_0_mem_symbol0_pa == LsuL1Plugin_logic_banks_0_read_cmd_payload;
+  reg LsuL1Plugin_logic_banks_0_mem_symbol0_bs = 1'b0;
+  reg [31:0] LsuL1Plugin_logic_banks_0_mem_symbol0_bd;
+  reg [31:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_ram;
+  assign _zz_LsuL1Plugin_logic_banks_0_memsymbol_read = LsuL1Plugin_logic_banks_0_mem_symbol0_bs ? LsuL1Plugin_logic_banks_0_mem_symbol0_bd : _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_ram;
+  reg LsuL1Plugin_logic_banks_0_mem_symbol1_pw = 1'b0;
+  reg [9:0] LsuL1Plugin_logic_banks_0_mem_symbol1_pa;
+  reg [31:0] LsuL1Plugin_logic_banks_0_mem_symbol1_pd;
+  wire LsuL1Plugin_logic_banks_0_mem_symbol1_hit = LsuL1Plugin_logic_banks_0_mem_symbol1_pw && LsuL1Plugin_logic_banks_0_mem_symbol1_pa == LsuL1Plugin_logic_banks_0_read_cmd_payload;
+  reg LsuL1Plugin_logic_banks_0_mem_symbol1_bs = 1'b0;
+  reg [31:0] LsuL1Plugin_logic_banks_0_mem_symbol1_bd;
+  reg [31:0] _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1_ram;
+  assign _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1 = LsuL1Plugin_logic_banks_0_mem_symbol1_bs ? LsuL1Plugin_logic_banks_0_mem_symbol1_bd : _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1_ram;
+  reg LsuL1Plugin_logic_banks_1_mem_symbol0_pw = 1'b0;
+  reg [9:0] LsuL1Plugin_logic_banks_1_mem_symbol0_pa;
+  reg [31:0] LsuL1Plugin_logic_banks_1_mem_symbol0_pd;
+  wire LsuL1Plugin_logic_banks_1_mem_symbol0_hit = LsuL1Plugin_logic_banks_1_mem_symbol0_pw && LsuL1Plugin_logic_banks_1_mem_symbol0_pa == LsuL1Plugin_logic_banks_1_read_cmd_payload;
+  reg LsuL1Plugin_logic_banks_1_mem_symbol0_bs = 1'b0;
+  reg [31:0] LsuL1Plugin_logic_banks_1_mem_symbol0_bd;
+  reg [31:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_ram;
+  assign _zz_LsuL1Plugin_logic_banks_1_memsymbol_read = LsuL1Plugin_logic_banks_1_mem_symbol0_bs ? LsuL1Plugin_logic_banks_1_mem_symbol0_bd : _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_ram;
+  reg LsuL1Plugin_logic_banks_1_mem_symbol1_pw = 1'b0;
+  reg [9:0] LsuL1Plugin_logic_banks_1_mem_symbol1_pa;
+  reg [31:0] LsuL1Plugin_logic_banks_1_mem_symbol1_pd;
+  wire LsuL1Plugin_logic_banks_1_mem_symbol1_hit = LsuL1Plugin_logic_banks_1_mem_symbol1_pw && LsuL1Plugin_logic_banks_1_mem_symbol1_pa == LsuL1Plugin_logic_banks_1_read_cmd_payload;
+  reg LsuL1Plugin_logic_banks_1_mem_symbol1_bs = 1'b0;
+  reg [31:0] LsuL1Plugin_logic_banks_1_mem_symbol1_bd;
+  reg [31:0] _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1_ram;
+  assign _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1 = LsuL1Plugin_logic_banks_1_mem_symbol1_bs ? LsuL1Plugin_logic_banks_1_mem_symbol1_bd : _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1_ram;
+  reg LsuL1Plugin_logic_ways_0_mem_pw = 1'b0;
+  reg [6:0] LsuL1Plugin_logic_ways_0_mem_pa;
+  reg [12:0] LsuL1Plugin_logic_ways_0_mem_pd;
+  wire LsuL1Plugin_logic_ways_0_mem_hit = LsuL1Plugin_logic_ways_0_mem_pw && LsuL1Plugin_logic_ways_0_mem_pa == LsuL1Plugin_logic_ways_0_lsuRead_cmd_payload;
+  reg LsuL1Plugin_logic_ways_0_mem_bs = 1'b0;
+  reg [12:0] LsuL1Plugin_logic_ways_0_mem_bd;
+  reg [12:0] LsuL1Plugin_logic_ways_0_mem_spinal_port1_ram;
+  assign LsuL1Plugin_logic_ways_0_mem_spinal_port1 = LsuL1Plugin_logic_ways_0_mem_bs ? LsuL1Plugin_logic_ways_0_mem_bd : LsuL1Plugin_logic_ways_0_mem_spinal_port1_ram;
+  reg LsuL1Plugin_logic_ways_1_mem_pw = 1'b0;
+  reg [6:0] LsuL1Plugin_logic_ways_1_mem_pa;
+  reg [12:0] LsuL1Plugin_logic_ways_1_mem_pd;
+  wire LsuL1Plugin_logic_ways_1_mem_hit = LsuL1Plugin_logic_ways_1_mem_pw && LsuL1Plugin_logic_ways_1_mem_pa == LsuL1Plugin_logic_ways_1_lsuRead_cmd_payload;
+  reg LsuL1Plugin_logic_ways_1_mem_bs = 1'b0;
+  reg [12:0] LsuL1Plugin_logic_ways_1_mem_bd;
+  reg [12:0] LsuL1Plugin_logic_ways_1_mem_spinal_port1_ram;
+  assign LsuL1Plugin_logic_ways_1_mem_spinal_port1 = LsuL1Plugin_logic_ways_1_mem_bs ? LsuL1Plugin_logic_ways_1_mem_bd : LsuL1Plugin_logic_ways_1_mem_spinal_port1_ram;
+  reg LsuL1Plugin_logic_shared_mem_pw = 1'b0;
+  reg [6:0] LsuL1Plugin_logic_shared_mem_pa;
+  reg [2:0] LsuL1Plugin_logic_shared_mem_pd;
+  wire LsuL1Plugin_logic_shared_mem_hit = LsuL1Plugin_logic_shared_mem_pw && LsuL1Plugin_logic_shared_mem_pa == LsuL1Plugin_logic_shared_lsuRead_cmd_payload;
+  reg LsuL1Plugin_logic_shared_mem_bs = 1'b0;
+  reg [2:0] LsuL1Plugin_logic_shared_mem_bd;
+  reg [2:0] LsuL1Plugin_logic_shared_mem_spinal_port1_ram;
+  assign LsuL1Plugin_logic_shared_mem_spinal_port1 = LsuL1Plugin_logic_shared_mem_bs ? LsuL1Plugin_logic_shared_mem_bd : LsuL1Plugin_logic_shared_mem_spinal_port1_ram;
+  reg FetchL1Plugin_logic_banks_0_mem_pw = 1'b0;
+  reg [9:0] FetchL1Plugin_logic_banks_0_mem_pa;
+  reg [63:0] FetchL1Plugin_logic_banks_0_mem_pd;
+  wire FetchL1Plugin_logic_banks_0_mem_hit = FetchL1Plugin_logic_banks_0_mem_pw && FetchL1Plugin_logic_banks_0_mem_pa == FetchL1Plugin_logic_banks_0_read_cmd_payload;
+  reg FetchL1Plugin_logic_banks_0_mem_bs = 1'b0;
+  reg [63:0] FetchL1Plugin_logic_banks_0_mem_bd;
+  reg [63:0] FetchL1Plugin_logic_banks_0_mem_spinal_port1_ram;
+  assign FetchL1Plugin_logic_banks_0_mem_spinal_port1 = FetchL1Plugin_logic_banks_0_mem_bs ? FetchL1Plugin_logic_banks_0_mem_bd : FetchL1Plugin_logic_banks_0_mem_spinal_port1_ram;
+  reg FetchL1Plugin_logic_ways_0_mem_pw = 1'b0;
+  reg [6:0] FetchL1Plugin_logic_ways_0_mem_pa;
+  reg [12:0] FetchL1Plugin_logic_ways_0_mem_pd;
+  wire FetchL1Plugin_logic_ways_0_mem_hit = FetchL1Plugin_logic_ways_0_mem_pw && FetchL1Plugin_logic_ways_0_mem_pa == FetchL1Plugin_logic_ways_0_read_cmd_payload;
+  reg FetchL1Plugin_logic_ways_0_mem_bs = 1'b0;
+  reg [12:0] FetchL1Plugin_logic_ways_0_mem_bd;
+  reg [12:0] FetchL1Plugin_logic_ways_0_mem_spinal_port1_ram;
+  assign FetchL1Plugin_logic_ways_0_mem_spinal_port1 = FetchL1Plugin_logic_ways_0_mem_bs ? FetchL1Plugin_logic_ways_0_mem_bd : FetchL1Plugin_logic_ways_0_mem_spinal_port1_ram;
+  reg BtbPlugin_logic_mem_pw = 1'b0;
+  reg [8:0] BtbPlugin_logic_mem_pa;
+  reg [35:0] BtbPlugin_logic_mem_pd;
+  wire BtbPlugin_logic_mem_hit = BtbPlugin_logic_mem_pw && BtbPlugin_logic_mem_pa == BtbPlugin_logic_memDp_rp_cmd_payload;
+  reg BtbPlugin_logic_mem_bs = 1'b0;
+  reg [35:0] BtbPlugin_logic_mem_bd;
+  reg [35:0] BtbPlugin_logic_mem_spinal_port1_ram;
+  assign BtbPlugin_logic_mem_spinal_port1 = BtbPlugin_logic_mem_bs ? BtbPlugin_logic_mem_bd : BtbPlugin_logic_mem_spinal_port1_ram;
+
   always @(*) begin
     LsuL1Plugin_logic_banks_0_mem_spinal_port1 = {_zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1, _zz_LsuL1Plugin_logic_banks_0_memsymbol_read};
   end
   always @(posedge clk) begin
+    LsuL1Plugin_logic_banks_0_mem_symbol0_pw <= LsuL1Plugin_logic_banks_0_write_payload_mask[0] && LsuL1Plugin_logic_banks_0_write_valid;
     if(LsuL1Plugin_logic_banks_0_write_payload_mask[0] && LsuL1Plugin_logic_banks_0_write_valid) begin
-      LsuL1Plugin_logic_banks_0_mem_symbol0[LsuL1Plugin_logic_banks_0_write_payload_address] <= LsuL1Plugin_logic_banks_0_write_payload_data[31 : 0];
+      LsuL1Plugin_logic_banks_0_mem_symbol0_pa <= LsuL1Plugin_logic_banks_0_write_payload_address;
+      LsuL1Plugin_logic_banks_0_mem_symbol0_pd <= LsuL1Plugin_logic_banks_0_write_payload_data[31 : 0];
     end
+    if(LsuL1Plugin_logic_banks_0_mem_symbol0_pw) begin
+      LsuL1Plugin_logic_banks_0_mem_symbol0[LsuL1Plugin_logic_banks_0_mem_symbol0_pa] <= LsuL1Plugin_logic_banks_0_mem_symbol0_pd;
+    end
+    LsuL1Plugin_logic_banks_0_mem_symbol1_pw <= LsuL1Plugin_logic_banks_0_write_payload_mask[1] && LsuL1Plugin_logic_banks_0_write_valid;
     if(LsuL1Plugin_logic_banks_0_write_payload_mask[1] && LsuL1Plugin_logic_banks_0_write_valid) begin
-      LsuL1Plugin_logic_banks_0_mem_symbol1[LsuL1Plugin_logic_banks_0_write_payload_address] <= LsuL1Plugin_logic_banks_0_write_payload_data[63 : 32];
+      LsuL1Plugin_logic_banks_0_mem_symbol1_pa <= LsuL1Plugin_logic_banks_0_write_payload_address;
+      LsuL1Plugin_logic_banks_0_mem_symbol1_pd <= LsuL1Plugin_logic_banks_0_write_payload_data[63 : 32];
+    end
+    if(LsuL1Plugin_logic_banks_0_mem_symbol1_pw) begin
+      LsuL1Plugin_logic_banks_0_mem_symbol1[LsuL1Plugin_logic_banks_0_mem_symbol1_pa] <= LsuL1Plugin_logic_banks_0_mem_symbol1_pd;
     end
   end
 
   always @(posedge clk) begin
     if(LsuL1Plugin_logic_banks_0_read_cmd_valid) begin
-      _zz_LsuL1Plugin_logic_banks_0_memsymbol_read <= LsuL1Plugin_logic_banks_0_mem_symbol0[LsuL1Plugin_logic_banks_0_read_cmd_payload];
-      _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1 <= LsuL1Plugin_logic_banks_0_mem_symbol1[LsuL1Plugin_logic_banks_0_read_cmd_payload];
+      if(!LsuL1Plugin_logic_banks_0_mem_symbol0_hit) begin
+        _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_ram <= LsuL1Plugin_logic_banks_0_mem_symbol0[LsuL1Plugin_logic_banks_0_read_cmd_payload];
+      end
+      LsuL1Plugin_logic_banks_0_mem_symbol0_bs <= LsuL1Plugin_logic_banks_0_mem_symbol0_hit;
+      LsuL1Plugin_logic_banks_0_mem_symbol0_bd <= LsuL1Plugin_logic_banks_0_mem_symbol0_pd;
+      if(!LsuL1Plugin_logic_banks_0_mem_symbol1_hit) begin
+        _zz_LsuL1Plugin_logic_banks_0_memsymbol_read_1_ram <= LsuL1Plugin_logic_banks_0_mem_symbol1[LsuL1Plugin_logic_banks_0_read_cmd_payload];
+      end
+      LsuL1Plugin_logic_banks_0_mem_symbol1_bs <= LsuL1Plugin_logic_banks_0_mem_symbol1_hit;
+      LsuL1Plugin_logic_banks_0_mem_symbol1_bd <= LsuL1Plugin_logic_banks_0_mem_symbol1_pd;
     end
   end
 
@@ -7326,54 +7426,99 @@ module VexiiRiscv (
     LsuL1Plugin_logic_banks_1_mem_spinal_port1 = {_zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1, _zz_LsuL1Plugin_logic_banks_1_memsymbol_read};
   end
   always @(posedge clk) begin
+    LsuL1Plugin_logic_banks_1_mem_symbol0_pw <= LsuL1Plugin_logic_banks_1_write_payload_mask[0] && LsuL1Plugin_logic_banks_1_write_valid;
     if(LsuL1Plugin_logic_banks_1_write_payload_mask[0] && LsuL1Plugin_logic_banks_1_write_valid) begin
-      LsuL1Plugin_logic_banks_1_mem_symbol0[LsuL1Plugin_logic_banks_1_write_payload_address] <= LsuL1Plugin_logic_banks_1_write_payload_data[31 : 0];
+      LsuL1Plugin_logic_banks_1_mem_symbol0_pa <= LsuL1Plugin_logic_banks_1_write_payload_address;
+      LsuL1Plugin_logic_banks_1_mem_symbol0_pd <= LsuL1Plugin_logic_banks_1_write_payload_data[31 : 0];
     end
+    if(LsuL1Plugin_logic_banks_1_mem_symbol0_pw) begin
+      LsuL1Plugin_logic_banks_1_mem_symbol0[LsuL1Plugin_logic_banks_1_mem_symbol0_pa] <= LsuL1Plugin_logic_banks_1_mem_symbol0_pd;
+    end
+    LsuL1Plugin_logic_banks_1_mem_symbol1_pw <= LsuL1Plugin_logic_banks_1_write_payload_mask[1] && LsuL1Plugin_logic_banks_1_write_valid;
     if(LsuL1Plugin_logic_banks_1_write_payload_mask[1] && LsuL1Plugin_logic_banks_1_write_valid) begin
-      LsuL1Plugin_logic_banks_1_mem_symbol1[LsuL1Plugin_logic_banks_1_write_payload_address] <= LsuL1Plugin_logic_banks_1_write_payload_data[63 : 32];
+      LsuL1Plugin_logic_banks_1_mem_symbol1_pa <= LsuL1Plugin_logic_banks_1_write_payload_address;
+      LsuL1Plugin_logic_banks_1_mem_symbol1_pd <= LsuL1Plugin_logic_banks_1_write_payload_data[63 : 32];
+    end
+    if(LsuL1Plugin_logic_banks_1_mem_symbol1_pw) begin
+      LsuL1Plugin_logic_banks_1_mem_symbol1[LsuL1Plugin_logic_banks_1_mem_symbol1_pa] <= LsuL1Plugin_logic_banks_1_mem_symbol1_pd;
     end
   end
 
   always @(posedge clk) begin
     if(LsuL1Plugin_logic_banks_1_read_cmd_valid) begin
-      _zz_LsuL1Plugin_logic_banks_1_memsymbol_read <= LsuL1Plugin_logic_banks_1_mem_symbol0[LsuL1Plugin_logic_banks_1_read_cmd_payload];
-      _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1 <= LsuL1Plugin_logic_banks_1_mem_symbol1[LsuL1Plugin_logic_banks_1_read_cmd_payload];
+      if(!LsuL1Plugin_logic_banks_1_mem_symbol0_hit) begin
+        _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_ram <= LsuL1Plugin_logic_banks_1_mem_symbol0[LsuL1Plugin_logic_banks_1_read_cmd_payload];
+      end
+      LsuL1Plugin_logic_banks_1_mem_symbol0_bs <= LsuL1Plugin_logic_banks_1_mem_symbol0_hit;
+      LsuL1Plugin_logic_banks_1_mem_symbol0_bd <= LsuL1Plugin_logic_banks_1_mem_symbol0_pd;
+      if(!LsuL1Plugin_logic_banks_1_mem_symbol1_hit) begin
+        _zz_LsuL1Plugin_logic_banks_1_memsymbol_read_1_ram <= LsuL1Plugin_logic_banks_1_mem_symbol1[LsuL1Plugin_logic_banks_1_read_cmd_payload];
+      end
+      LsuL1Plugin_logic_banks_1_mem_symbol1_bs <= LsuL1Plugin_logic_banks_1_mem_symbol1_hit;
+      LsuL1Plugin_logic_banks_1_mem_symbol1_bd <= LsuL1Plugin_logic_banks_1_mem_symbol1_pd;
     end
   end
 
   always @(posedge clk) begin
+    LsuL1Plugin_logic_ways_0_mem_pw <= _zz_LsuL1Plugin_logic_ways_0_mem_port_1;
     if(_zz_LsuL1Plugin_logic_ways_0_mem_port_1) begin
-      LsuL1Plugin_logic_ways_0_mem[LsuL1Plugin_logic_waysWrite_address] <= _zz_LsuL1Plugin_logic_ways_0_mem_port;
+      LsuL1Plugin_logic_ways_0_mem_pa <= LsuL1Plugin_logic_waysWrite_address;
+      LsuL1Plugin_logic_ways_0_mem_pd <= _zz_LsuL1Plugin_logic_ways_0_mem_port;
+    end
+    if(LsuL1Plugin_logic_ways_0_mem_pw) begin
+      LsuL1Plugin_logic_ways_0_mem[LsuL1Plugin_logic_ways_0_mem_pa] <= LsuL1Plugin_logic_ways_0_mem_pd;
     end
   end
 
   always @(posedge clk) begin
     if(LsuL1Plugin_logic_ways_0_lsuRead_cmd_valid) begin
-      LsuL1Plugin_logic_ways_0_mem_spinal_port1 <= LsuL1Plugin_logic_ways_0_mem[LsuL1Plugin_logic_ways_0_lsuRead_cmd_payload];
+      if(!LsuL1Plugin_logic_ways_0_mem_hit) begin
+        LsuL1Plugin_logic_ways_0_mem_spinal_port1_ram <= LsuL1Plugin_logic_ways_0_mem[LsuL1Plugin_logic_ways_0_lsuRead_cmd_payload];
+      end
+      LsuL1Plugin_logic_ways_0_mem_bs <= LsuL1Plugin_logic_ways_0_mem_hit;
+      LsuL1Plugin_logic_ways_0_mem_bd <= LsuL1Plugin_logic_ways_0_mem_pd;
     end
   end
 
   always @(posedge clk) begin
+    LsuL1Plugin_logic_ways_1_mem_pw <= _zz_LsuL1Plugin_logic_ways_1_mem_port_1;
     if(_zz_LsuL1Plugin_logic_ways_1_mem_port_1) begin
-      LsuL1Plugin_logic_ways_1_mem[LsuL1Plugin_logic_waysWrite_address] <= _zz_LsuL1Plugin_logic_ways_1_mem_port;
+      LsuL1Plugin_logic_ways_1_mem_pa <= LsuL1Plugin_logic_waysWrite_address;
+      LsuL1Plugin_logic_ways_1_mem_pd <= _zz_LsuL1Plugin_logic_ways_1_mem_port;
+    end
+    if(LsuL1Plugin_logic_ways_1_mem_pw) begin
+      LsuL1Plugin_logic_ways_1_mem[LsuL1Plugin_logic_ways_1_mem_pa] <= LsuL1Plugin_logic_ways_1_mem_pd;
     end
   end
 
   always @(posedge clk) begin
     if(LsuL1Plugin_logic_ways_1_lsuRead_cmd_valid) begin
-      LsuL1Plugin_logic_ways_1_mem_spinal_port1 <= LsuL1Plugin_logic_ways_1_mem[LsuL1Plugin_logic_ways_1_lsuRead_cmd_payload];
+      if(!LsuL1Plugin_logic_ways_1_mem_hit) begin
+        LsuL1Plugin_logic_ways_1_mem_spinal_port1_ram <= LsuL1Plugin_logic_ways_1_mem[LsuL1Plugin_logic_ways_1_lsuRead_cmd_payload];
+      end
+      LsuL1Plugin_logic_ways_1_mem_bs <= LsuL1Plugin_logic_ways_1_mem_hit;
+      LsuL1Plugin_logic_ways_1_mem_bd <= LsuL1Plugin_logic_ways_1_mem_pd;
     end
   end
 
   always @(posedge clk) begin
+    LsuL1Plugin_logic_shared_mem_pw <= _zz_5;
     if(_zz_5) begin
-      LsuL1Plugin_logic_shared_mem[LsuL1Plugin_logic_shared_write_payload_address] <= _zz_LsuL1Plugin_logic_shared_mem_port;
+      LsuL1Plugin_logic_shared_mem_pa <= LsuL1Plugin_logic_shared_write_payload_address;
+      LsuL1Plugin_logic_shared_mem_pd <= _zz_LsuL1Plugin_logic_shared_mem_port;
+    end
+    if(LsuL1Plugin_logic_shared_mem_pw) begin
+      LsuL1Plugin_logic_shared_mem[LsuL1Plugin_logic_shared_mem_pa] <= LsuL1Plugin_logic_shared_mem_pd;
     end
   end
 
   always @(posedge clk) begin
     if(LsuL1Plugin_logic_shared_lsuRead_cmd_valid) begin
-      LsuL1Plugin_logic_shared_mem_spinal_port1 <= LsuL1Plugin_logic_shared_mem[LsuL1Plugin_logic_shared_lsuRead_cmd_payload];
+      if(!LsuL1Plugin_logic_shared_mem_hit) begin
+        LsuL1Plugin_logic_shared_mem_spinal_port1_ram <= LsuL1Plugin_logic_shared_mem[LsuL1Plugin_logic_shared_lsuRead_cmd_payload];
+      end
+      LsuL1Plugin_logic_shared_mem_bs <= LsuL1Plugin_logic_shared_mem_hit;
+      LsuL1Plugin_logic_shared_mem_bd <= LsuL1Plugin_logic_shared_mem_pd;
     end
   end
 
@@ -7390,38 +7535,65 @@ module VexiiRiscv (
   end
 
   always @(posedge clk) begin
+    FetchL1Plugin_logic_banks_0_mem_pw <= _zz_3;
     if(_zz_3) begin
-      FetchL1Plugin_logic_banks_0_mem[FetchL1Plugin_logic_banks_0_write_payload_address] <= FetchL1Plugin_logic_banks_0_write_payload_data;
+      FetchL1Plugin_logic_banks_0_mem_pa <= FetchL1Plugin_logic_banks_0_write_payload_address;
+      FetchL1Plugin_logic_banks_0_mem_pd <= FetchL1Plugin_logic_banks_0_write_payload_data;
+    end
+    if(FetchL1Plugin_logic_banks_0_mem_pw) begin
+      FetchL1Plugin_logic_banks_0_mem[FetchL1Plugin_logic_banks_0_mem_pa] <= FetchL1Plugin_logic_banks_0_mem_pd;
     end
   end
 
   always @(posedge clk) begin
     if(FetchL1Plugin_logic_banks_0_read_cmd_valid) begin
-      FetchL1Plugin_logic_banks_0_mem_spinal_port1 <= FetchL1Plugin_logic_banks_0_mem[FetchL1Plugin_logic_banks_0_read_cmd_payload];
+      if(!FetchL1Plugin_logic_banks_0_mem_hit) begin
+        FetchL1Plugin_logic_banks_0_mem_spinal_port1_ram <= FetchL1Plugin_logic_banks_0_mem[FetchL1Plugin_logic_banks_0_read_cmd_payload];
+      end
+      FetchL1Plugin_logic_banks_0_mem_bs <= FetchL1Plugin_logic_banks_0_mem_hit;
+      FetchL1Plugin_logic_banks_0_mem_bd <= FetchL1Plugin_logic_banks_0_mem_pd;
     end
   end
 
   always @(posedge clk) begin
+    FetchL1Plugin_logic_ways_0_mem_pw <= _zz_FetchL1Plugin_logic_ways_0_mem_port_1;
     if(_zz_FetchL1Plugin_logic_ways_0_mem_port_1) begin
-      FetchL1Plugin_logic_ways_0_mem[FetchL1Plugin_logic_waysWrite_address] <= _zz_FetchL1Plugin_logic_ways_0_mem_port;
+      FetchL1Plugin_logic_ways_0_mem_pa <= FetchL1Plugin_logic_waysWrite_address;
+      FetchL1Plugin_logic_ways_0_mem_pd <= _zz_FetchL1Plugin_logic_ways_0_mem_port;
+    end
+    if(FetchL1Plugin_logic_ways_0_mem_pw) begin
+      FetchL1Plugin_logic_ways_0_mem[FetchL1Plugin_logic_ways_0_mem_pa] <= FetchL1Plugin_logic_ways_0_mem_pd;
     end
   end
 
   always @(posedge clk) begin
     if(FetchL1Plugin_logic_ways_0_read_cmd_valid) begin
-      FetchL1Plugin_logic_ways_0_mem_spinal_port1 <= FetchL1Plugin_logic_ways_0_mem[FetchL1Plugin_logic_ways_0_read_cmd_payload];
+      if(!FetchL1Plugin_logic_ways_0_mem_hit) begin
+        FetchL1Plugin_logic_ways_0_mem_spinal_port1_ram <= FetchL1Plugin_logic_ways_0_mem[FetchL1Plugin_logic_ways_0_read_cmd_payload];
+      end
+      FetchL1Plugin_logic_ways_0_mem_bs <= FetchL1Plugin_logic_ways_0_mem_hit;
+      FetchL1Plugin_logic_ways_0_mem_bd <= FetchL1Plugin_logic_ways_0_mem_pd;
     end
   end
 
   always @(posedge clk) begin
+    BtbPlugin_logic_mem_pw <= BtbPlugin_logic_memDp_wp_payload_mask[0] && BtbPlugin_logic_memDp_wp_valid;
     if(BtbPlugin_logic_memDp_wp_payload_mask[0] && BtbPlugin_logic_memDp_wp_valid) begin
-      BtbPlugin_logic_mem[BtbPlugin_logic_memDp_wp_payload_address] <= _zz_BtbPlugin_logic_mem_port;
+      BtbPlugin_logic_mem_pa <= BtbPlugin_logic_memDp_wp_payload_address;
+      BtbPlugin_logic_mem_pd <= _zz_BtbPlugin_logic_mem_port;
+    end
+    if(BtbPlugin_logic_mem_pw) begin
+      BtbPlugin_logic_mem[BtbPlugin_logic_mem_pa] <= BtbPlugin_logic_mem_pd;
     end
   end
 
   always @(posedge clk) begin
     if(BtbPlugin_logic_memDp_rp_cmd_valid) begin
-      BtbPlugin_logic_mem_spinal_port1 <= BtbPlugin_logic_mem[BtbPlugin_logic_memDp_rp_cmd_payload];
+      if(!BtbPlugin_logic_mem_hit) begin
+        BtbPlugin_logic_mem_spinal_port1_ram <= BtbPlugin_logic_mem[BtbPlugin_logic_memDp_rp_cmd_payload];
+      end
+      BtbPlugin_logic_mem_bs <= BtbPlugin_logic_mem_hit;
+      BtbPlugin_logic_mem_bd <= BtbPlugin_logic_mem_pd;
     end
   end
 
@@ -19579,7 +19751,7 @@ module RegFileMem_1 (
   wire       [31:0]   asMem_reads_1_async_port_data;
   wire       [4:0]    asMem_reads_2_async_port_address;
   wire       [31:0]   asMem_reads_2_async_port_data;
-  (* ram_style = "distributed" *) reg [31:0] asMem_ram [0:31];
+  reg [31:0] asMem_ram [0:31] /* synthesis syn_ramstyle = "distributed_ram" */;
 
   always @(posedge clk) begin
     if(_zz_1) begin
@@ -19658,7 +19830,7 @@ module RegFileMem (
   wire       [31:0]   asMem_reads_0_async_port_data;
   wire       [4:0]    asMem_reads_1_async_port_address;
   wire       [31:0]   asMem_reads_1_async_port_data;
-  (* ram_style = "distributed" *) reg [31:0] asMem_ram [0:31];
+  reg [31:0] asMem_ram [0:31] /* synthesis syn_ramstyle = "distributed_ram" */;
 
   always @(posedge clk) begin
     if(_zz_1) begin

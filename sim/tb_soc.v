@@ -1,3 +1,6 @@
+`ifdef RAM_PROBE
+`include "ram_probe.v"
+`endif
 `timescale 1ns / 1ps
 
 // Whole-system simulation of rtl/soc.v (VexiiRiscv, boot ROM, bridge,
@@ -316,6 +319,30 @@ module tb;
 
   // fw_ww's condition, counted: a partial store at the data L1's control stage
   // while a writeback took the read of the bank it hits (LsuL1Plugin's bankNotRead)
+`ifdef RAM_PROBE
+  // The RAMs' own ports, after tools/vexii_safe_ram.py
+  `define C dut.CPU
+  ram_probe #("fetch bank", 10) p_c0(dut.cpu_clk, `C.FetchL1Plugin_logic_banks_0_mem_pw, `C.FetchL1Plugin_logic_banks_0_mem_pa,
+    `C.FetchL1Plugin_logic_banks_0_read_cmd_valid && !`C.FetchL1Plugin_logic_banks_0_mem_hit, `C.FetchL1Plugin_logic_banks_0_read_cmd_payload);
+  ram_probe #("fetch tags", 7) p_c1(dut.cpu_clk, `C.FetchL1Plugin_logic_ways_0_mem_pw, `C.FetchL1Plugin_logic_ways_0_mem_pa,
+    `C.FetchL1Plugin_logic_ways_0_read_cmd_valid && !`C.FetchL1Plugin_logic_ways_0_mem_hit, `C.FetchL1Plugin_logic_ways_0_read_cmd_payload);
+  ram_probe #("lsu bank 0 lo", 10) p_c2(dut.cpu_clk, `C.LsuL1Plugin_logic_banks_0_mem_symbol0_pw, `C.LsuL1Plugin_logic_banks_0_mem_symbol0_pa,
+    `C.LsuL1Plugin_logic_banks_0_read_cmd_valid && !`C.LsuL1Plugin_logic_banks_0_mem_symbol0_hit, `C.LsuL1Plugin_logic_banks_0_read_cmd_payload);
+  ram_probe #("lsu bank 0 hi", 10) p_c3(dut.cpu_clk, `C.LsuL1Plugin_logic_banks_0_mem_symbol1_pw, `C.LsuL1Plugin_logic_banks_0_mem_symbol1_pa,
+    `C.LsuL1Plugin_logic_banks_0_read_cmd_valid && !`C.LsuL1Plugin_logic_banks_0_mem_symbol1_hit, `C.LsuL1Plugin_logic_banks_0_read_cmd_payload);
+  ram_probe #("lsu bank 1 lo", 10) p_c4(dut.cpu_clk, `C.LsuL1Plugin_logic_banks_1_mem_symbol0_pw, `C.LsuL1Plugin_logic_banks_1_mem_symbol0_pa,
+    `C.LsuL1Plugin_logic_banks_1_read_cmd_valid && !`C.LsuL1Plugin_logic_banks_1_mem_symbol0_hit, `C.LsuL1Plugin_logic_banks_1_read_cmd_payload);
+  ram_probe #("lsu bank 1 hi", 10) p_c5(dut.cpu_clk, `C.LsuL1Plugin_logic_banks_1_mem_symbol1_pw, `C.LsuL1Plugin_logic_banks_1_mem_symbol1_pa,
+    `C.LsuL1Plugin_logic_banks_1_read_cmd_valid && !`C.LsuL1Plugin_logic_banks_1_mem_symbol1_hit, `C.LsuL1Plugin_logic_banks_1_read_cmd_payload);
+  ram_probe #("lsu tags 0", 7) p_c6(dut.cpu_clk, `C.LsuL1Plugin_logic_ways_0_mem_pw, `C.LsuL1Plugin_logic_ways_0_mem_pa,
+    `C.LsuL1Plugin_logic_ways_0_lsuRead_cmd_valid && !`C.LsuL1Plugin_logic_ways_0_mem_hit, `C.LsuL1Plugin_logic_ways_0_lsuRead_cmd_payload);
+  ram_probe #("lsu tags 1", 7) p_c7(dut.cpu_clk, `C.LsuL1Plugin_logic_ways_1_mem_pw, `C.LsuL1Plugin_logic_ways_1_mem_pa,
+    `C.LsuL1Plugin_logic_ways_1_lsuRead_cmd_valid && !`C.LsuL1Plugin_logic_ways_1_mem_hit, `C.LsuL1Plugin_logic_ways_1_lsuRead_cmd_payload);
+  ram_probe #("lsu shared", 7) p_c8(dut.cpu_clk, `C.LsuL1Plugin_logic_shared_mem_pw, `C.LsuL1Plugin_logic_shared_mem_pa,
+    `C.LsuL1Plugin_logic_shared_lsuRead_cmd_valid && !`C.LsuL1Plugin_logic_shared_mem_hit, `C.LsuL1Plugin_logic_shared_lsuRead_cmd_payload);
+  ram_probe #("btb", 9) p_c9(dut.cpu_clk, `C.BtbPlugin_logic_mem_pw, `C.BtbPlugin_logic_mem_pa,
+    `C.BtbPlugin_logic_memDp_rp_cmd_valid && !`C.BtbPlugin_logic_mem_hit, `C.BtbPlugin_logic_memDp_rp_cmd_payload);
+`endif
 `ifdef WW_PROBE
   integer ww_hits = 0, ww_wb = 0;
   always @(posedge dut.cpu_clk) begin
