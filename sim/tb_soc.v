@@ -5,7 +5,7 @@
 
 // Whole-system simulation of rtl/soc.v (VexiiRiscv, boot ROM, bridge,
 // SDRAM controller, video/audio engine) with sim/sdram_model.v. The boot ROM
-// (a simulation build, bootrom_sim.v: no phase sweep) loads the firmware
+// (a simulation build, bootrom_sim.v: no SDRAM check) loads the firmware
 // image from the SPI flash model (fw_image.hex at 0x100000, built from
 // sim/fw/sim_main.c) into SDRAM and runs it.
 // UART output is printed from the UART's write strobe; the UART's baud
@@ -30,8 +30,7 @@ module tb;
 
   // As on the board: video on the 27 MHz pixel clock, the SDRAM controller
   // on 108 MHz from another PLL (unrelated phase), the CPU at half that, and
-  // the SDRAM's clock the controller's delayed by the phase the design asks
-  // pll_main for (SDRAM_CFG, sdram_phase: 16ths of a period; 8 inverts it).
+  // the SDRAM's clock the controller's, a little late from the pin's routing.
   reg pixel_clk = 1'b0;
   always #18.519 pixel_clk = ~pixel_clk;   // 27 MHz
   reg  cpu_clk = 1'b0;                      // 54 MHz: system_clk / 2 (see below)
@@ -42,11 +41,7 @@ module tb;
   end
   always @(posedge system_clk) cpu_clk <= ~cpu_clk;         // 54 MHz, synchronous
   reg sdram_clk = 1'b0;
-  real sdram_delay;
-  always @(system_clk) begin
-    sdram_delay = dut.sdram_phase * 9.2593 / 16.0;
-    sdram_clk <= #(sdram_delay) system_clk;
-  end
+  always @(system_clk) sdram_clk <= #(3.0) system_clk;
 
   reg rst_n = 1'b0;
   reg pix_rst = 1'b0;
@@ -76,7 +71,6 @@ module tb;
   wire [10:0] sdram_addr;
   wire [1:0]  sdram_ba;
   wire [31:0] sdram_dq;
-  wire [3:0]  sdram_phase;
   wire        flash_clk, flash_cs_n, flash_mosi, flash_miso;
   // USB: no device, just the pull-downs.
   reg usb_clk = 1'b0;
@@ -138,7 +132,6 @@ module tb;
     .sd_cs_n(sd_cs_n),
     .sd_mosi(sd_mosi),
     .sd_miso(sd_miso),
-    .sdram_phase(sdram_phase),
     .O_sdram_cke(sdram_cke),
     .O_sdram_cs_n(sdram_cs_n),
     .O_sdram_ras_n(sdram_ras_n),

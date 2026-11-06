@@ -1,7 +1,7 @@
 create_clock -name clk_osc -period 37.037 -waveform {0 18.518} [get_ports {ext_clk}]
 
 // pll_main (see top.v): system_clk = 27 * 4 = 108 MHz (SDRAM controller),
-// clkoutp the same for the SDRAM's clock pin; system_clk / 9 = 12 MHz for
+// the same net for the SDRAM's clock pin; system_clk / 9 = 12 MHz for
 // the USB core, from a counter (a clock of its own, below). pll_hdmi:
 // hdmi_bit_clk = 74.25 * 5 = 371.25 MHz (hdmi_ref, the MS5351), and the pixel clock = hdmi_bit_clk / 5
 // through a CLKDIV.
@@ -22,9 +22,8 @@ create_generated_clock -name clk_pix -source [get_pins {pll_hdmi_instance/rpll_i
 // and the SDRAM controller; the USB clock; the pixel clock and HDMI
 // serializers on pll_hdmi (the two PLLs' output phases aren't related).
 // Crossings between groups are synchronized (see soc.v, psram_bridge.v),
-// so don't time them as synchronous. (The SDRAM's own clock, clkoutp, only
-// leaves the chip; its phase is set at run time, so the SDRAM pins aren't
-// timed against it: the boot ROM's sweep checks them on the board.)
+// so don't time them as synchronous. (The SDRAM's clock pin is system_clk, and its
+// pins aren't timed against it: the boot ROM checks them on the board.)
 // (without M20_USB:)
 // set_clock_groups -asynchronous -group [get_clocks {clk_osc}] -group [get_clocks {clk_sys clk_cpu}] -group [get_clocks {clk_hdmi_bit clk_pix}]
 set_clock_groups -asynchronous -group [get_clocks {clk_osc}] -group [get_clocks {clk_sys clk_cpu}] -group [get_clocks {clk_usb}] -group [get_clocks {clk_hdmi_bit clk_pix}]

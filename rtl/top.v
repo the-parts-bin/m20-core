@@ -62,25 +62,23 @@ module top (
   // -------------------------------------------------------------------
 
   wire system_clk;      // 108 MHz  (SDRAM controller)
-  wire sdram_clk;       // 108 MHz  (SDRAM clock pin, phase-shifted)
   wire usb_clk;         // 12 MHz   (USB HID host core: system_clk / 9)
   wire hdmi_bit_clk;    // 371.25 MHz  (TMDS, DDR 10:1)
   wire pixel_clk;       // 74.25 MHz   (hdmi_bit_clk / 5: video, audio)
   wire cpu_clk;         // 54 MHz   (system_clk / 2: CPU, I/O)
   wire hdmi_pixel_clk = pixel_clk;
   wire pll_lock;
-  wire [3:0] sdram_phase;   // SDRAM_CFG (soc.v), the boot ROM's sweep
   wire sdram_ready;
 
   pll_main pll_main_instance(
     .clkout(system_clk),
-    .clkoutp(sdram_clk),
+    .clkoutp(),
     .clkoutd(),
     .lock(pll_lock),
-    .psda(sdram_phase),
+    .psda(4'd8),
     .clkin(ext_clk)
   );
-  assign O_sdram_clk = sdram_clk;
+  assign O_sdram_clk = system_clk;   // one clock: see sdram_ctrl.v
 
   // The USB core needs 12 MHz (8 clocks per low-speed bit, within 1.5%):
   // system_clk / 9 from a counter, high for 4 cycles of 9. (A clock from
@@ -264,7 +262,6 @@ module top (
     .usb_dp(usb_dp),
     .usb2_dm(usb2_dm),
     .usb2_dp(usb2_dp),
-    .sdram_phase(sdram_phase),
     .sdram_ready(sdram_ready),
     .O_sdram_cke(O_sdram_cke),
     .O_sdram_cs_n(O_sdram_cs_n),

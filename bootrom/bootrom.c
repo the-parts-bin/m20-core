@@ -2,14 +2,11 @@
 // SDRAM's working clock phase, then copies the firmware from the SPI flash
 // into SDRAM and jumps to it.
 //
-// 1. The SDRAM sweep. The SDRAM's clock is pll_main's phase-shifted output,
-//    at a fixed phase: commands and write data depend on it. Read data goes
-//    through an IODELAY on each pin, about 18 ps a step, and is captured on
-//    the falling edge. At every fourth step of the delay's range a 7 KB pattern is
-//    written, flushed from the data cache, and read back, and the middle of
-//    the longest passing run is kept. The map goes out on the UART:
-//      sdram: read delay  ......##########..............   (# pass,
-//                                          a < 16 words wrong, b < 256)
+// 1. The SDRAM check. The SDRAM's clock is the controller's, so all there is
+//    to find is the read latency in whole cycles: at each, a 7 KB pattern is
+//    written, flushed from the data cache, and read back, and the first
+//    that works is kept. The map goes out on the UART:
+//      sdram: read latency .#..   (# pass, a < 16 words wrong, b < 256)
 // 2. The firmware: the image's header at M20_FW_FLASH in the SPI flash
 //    (m20_image.h) says how much to copy, where, and where to start; the
 //    copy is checked against its sum, written back from the data cache,
@@ -18,7 +15,7 @@
 // Everything lives in registers and on the stack, which sits in SDRAM at
 // 0x801C00 - 0x801FFF: cache sets 112-127, which the test pattern
 // (0x800000 - 0x801BFF, sets 0-111) never evicts it from, so it stays in
-// the data cache while the phase is wrong. No .data or .bss (link.ld).
+// the data cache while the latency is wrong. No .data or .bss (link.ld).
 #include <stdint.h>
 #include "m9b_map.h"
 #include "m20_image.h"
@@ -75,10 +72,10 @@ static void wait_cycles(uint32_t n) {
     }
 }
 
-// Sets the phase and capture delay and re-runs the SDRAM's init sequence.
-// read is the extra read capture delay in cycles (SDRAM_CFG bits 5:4).
-static void sdram_config(uint32_t phase, uint32_t read) {
-    SDRAM_CFG = phase | (read << 4) | SDRAM_REINIT;
+// Sets the read capture delay in cycles (SDRAM_CFG bits 5:4) and re-runs the
+// SDRAM's init sequence.
+static void sdram_config(uint32_t read) {
+    SDRAM_CFG = (read << 4) | SDRAM_REINIT;
     wait_cycles(400);   // the controller finishes a transfer, starts the init
     while (!(SDRAM_CFG & SDRAM_READY)) {
     }
@@ -112,54 +109,28 @@ static uint32_t sdram_test(uint32_t seed) {
     return errors;
 }
 
-// The SDRAM's clock stays at a fixed phase, which commands and write data
-// depend on, and the read capture a fixed clock later; only the read data's
-// delay is swept, so a read setting can't disturb a write.
-#define SDRAM_PHASE   7u
-#define SDRAM_READ    1u
-#define SDRAM_BASE    (SDRAM_PHASE | SDRAM_READ << 4)
-#define DELAY_DYNAMIC (1u << 16)
-#define DELAY_STEP    (1u << 18)
-
-// One step up: a falling edge of the IODELAYs' VALUE
-static void delay_step(void) {
-    SDRAM_CFG = SDRAM_BASE | DELAY_DYNAMIC | DELAY_STEP;
-    SDRAM_CFG = SDRAM_BASE | DELAY_DYNAMIC;
-}
-
 static void sdram_sweep(void) {
-    uint32_t best = 0, mid = 0, run = 0;
-    char map[32];
-    sdram_config(SDRAM_PHASE, SDRAM_READ);
-    SDRAM_CFG = SDRAM_BASE | DELAY_DYNAMIC;
-    for (uint32_t i = 0; i < 32u; i++) {
-        uint32_t seed = 0x1234567u + 0x9E3779B9u * i;
+    uint32_t best = 0, ok = 0;
+    char map[READS];
+    for (uint32_t read = 0; read < READS; read++) {
+        sdram_config(read);
+        uint32_t seed = 0x1234567u + 0x9E3779B9u * read;
         uint32_t e = sdram_test(seed) + sdram_test(~seed);
         // # all good; a fewer than 16 words wrong, b fewer than 256, . more
-        map[i] = e == 0 ? '#' : e < 16u ? 'a' : e < 256u ? 'b' : '.';
-        run = e == 0 ? run + 1u : 0;
-        if (run > best) {
-            best = run;
-            mid = i + 1u - run + (run - 1u) / 2u;
+        map[read] = e == 0 ? '#' : e < 16u ? 'a' : e < 256u ? 'b' : '.';
+        if (e == 0 && !ok) {
+            ok = 1;
+            best = read;
         }
-        for (uint32_t k = 0; k < 4u; k++) delay_step();
     }
-    puts_("sdram: read delay  ");
-    for (uint32_t i = 0; i < 32u; i++) putc_((uint8_t)map[i]);
+    puts_("sdram: read latency ");
+    for (uint32_t read = 0; read < READS; read++) putc_((uint8_t)map[read]);
     putc_('\n');
-    SDRAM_CFG = SDRAM_BASE;                  // back to 0, then up to the middle
-    SDRAM_CFG = SDRAM_BASE | DELAY_DYNAMIC;
-    for (uint32_t k = 0; k < 4u * mid; k++) delay_step();
-    if (best == 0) puts_("sdram: no working read delay, trying anyway\n");
-    puts_("sdram: phase ");
-    putdec(SDRAM_PHASE);
-    puts_(", read +");
-    putdec(SDRAM_READ);
-    puts_(", delay ");
-    putdec(4u * mid);
-    puts_(", ");
+    sdram_config(best);
+    if (!ok) puts_("sdram: no working read latency, trying anyway\n");
+    puts_("sdram: read +");
     putdec(best);
-    puts_("/32 pass\n");
+    putc_('\n');
 }
 
 static uint32_t spi_xfer(uint32_t b) {
