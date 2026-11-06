@@ -1,0 +1,5 @@
+build.log
+impl/
+clk_sel.vh
+sdram_dumb.sdc
+*.gprj.user
