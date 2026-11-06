@@ -11,6 +11,7 @@
 
 module top (
   input  wire       ext_clk,  // 27 MHz onboard oscillator
+  input  wire       hdmi_ref, // 74.25 MHz from the MS5351 (see the README: HDMI clock)
   input  wire       reset,    // button S1, active high (pressed = 1)
   input  wire       rxd,      // UART RX (from the BL616)
   output wire       txd,      // UART TX (to the BL616)
@@ -104,10 +105,12 @@ module top (
     .CLKOUT(cpu_clk)
   );
 
-  // clkin: 27 MHz; clkout: 135 MHz
+  // clkin: 74.25 MHz from the board's clock generator; clkout: 371.25 MHz.
+  // (From the 27 MHz oscillator it's * 55 / 4, a 6.75 MHz comparison
+  // frequency: enough jitter at 720p that a picky monitor lost the data.)
   pll_hdmi pll_hdmi_instance(
     .clkout(hdmi_bit_clk),
-    .clkin(ext_clk)
+    .clkin(hdmi_ref)
   );
 
   // The serializers' parallel clock has to be phase-aligned with their

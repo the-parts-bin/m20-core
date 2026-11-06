@@ -12,7 +12,8 @@
 //   [28]    2x horizontally -- each source pixel (a byte at 8 bpp, two
 //           bytes at 16 bpp) makes two, starting at column hstart; columns
 //           outside [hstart, hend) are black (e.g. 320 pixels doubled into
-//           columns 40..679)
+//           columns 40..679). 8 bpp lines keep to that window at 1x too,
+//           starting at hstart: a 720-pixel screen centred in 1280 columns
 //   [31:29] reserved
 // At the start of line L's front porch (cx == FETCH_X) the entry for line
 // L + 2 is read and its data DMA'd from PSRAM into line buffer (L + 2) & 1
@@ -54,7 +55,7 @@ module video_engine #(
   // Configuration (already synchronized to clk).
   input  wire        video_enable,
   input  wire        audio_enable,
-  input  wire [11:0] hstart,             // window for 2x lines (see above)
+  input  wire [11:0] hstart,             // window for 2x and 8 bpp lines (see above)
   input  wire [11:0] hend,
   input  wire        audio_refill_a,     // one-cycle pulses
   input  wire        audio_refill_b,
@@ -161,10 +162,9 @@ module video_engine #(
   wire        n_act16 = video_enable && s_xa1 < ACTIVE_W && s_ya1 < ACTIVE_H && s_e1[23:22] == MODE_16 &&
                         (!dbl16 || s_in1);
   wire        dbl8    = s_e2[28];
-  wire        n_act8  = video_enable && s_xa2 < ACTIVE_W && s_ya2 < ACTIVE_H && s_e2[23:22] == MODE_8 &&
-                        (!dbl8 || s_in2);
+  wire        n_act8  = video_enable && s_xa2 < ACTIVE_W && s_ya2 < ACTIVE_H && s_e2[23:22] == MODE_8 && s_in2;
   wire [11:0] n_byte16 = {3'b000, s_e1[21:15], 1'b0} + (dbl16 ? {s_xd1[11:1], 1'b0} : {s_xa1[10:0], 1'b0});
-  wire [11:0] n_byte8  = {3'b000, s_e2[21:15], 1'b0} + (dbl8 ? {1'b0, s_xd2[11:1]} : {1'b0, s_xa2[10:0]});
+  wire [11:0] n_byte8  = {3'b000, s_e2[21:15], 1'b0} + (dbl8 ? {1'b0, s_xd2[11:1]} : {1'b0, s_xd2[10:0]});
   wire [10:0] n_base1  = s_ya1[0] ? BUF_WORDS : 11'd0;
   wire [10:0] n_base2  = s_ya2[0] ? BUF_WORDS : 11'd0;
 

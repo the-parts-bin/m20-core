@@ -6,7 +6,7 @@
 //Device: GW2AR-18C
 //Created Time: Fri Aug 18 09:26:02 2023
 
-// Edited by hand: fed from the 27 MHz crystal, 27 * 55 / 4 = 371.25 MHz (VCO
+// Edited by hand: fed from the MS5351 at 74.25 MHz, * 5 = 371.25 MHz (VCO
 // 742.5 MHz): the TMDS bit clock for 1280x720 (74.25 MHz pixel clock, DDR 10:1).
 module pll_hdmi (clkout, clkin);
 
@@ -39,11 +39,11 @@ rPLL rpll_inst (
     .FDLY({gw_gnd,gw_gnd,gw_gnd,gw_gnd})
 );
 
-defparam rpll_inst.FCLKIN = "27";
+defparam rpll_inst.FCLKIN = "74.25";
 defparam rpll_inst.DYN_IDIV_SEL = "false";
-defparam rpll_inst.IDIV_SEL = 3;
+defparam rpll_inst.IDIV_SEL = 0;
 defparam rpll_inst.DYN_FBDIV_SEL = "false";
-defparam rpll_inst.FBDIV_SEL = 54;
+defparam rpll_inst.FBDIV_SEL = 4;
 defparam rpll_inst.DYN_ODIV_SEL = "false";
 defparam rpll_inst.ODIV_SEL = 2;
 defparam rpll_inst.PSDA_SEL = "0000";

@@ -2,7 +2,8 @@
 //
 // The screen is an 8 bpp framebuffer in PSRAM (FB_OFFSET, 768-byte lines so
 // each starts on a 256-byte block), shown through the line table as 480
-// plain 8 bpp lines. Text is drawn in software in Pixel Operator (regular
+// plain 8 bpp lines, centred on the 1280 x 720 screen by the window
+// (VIDEO_HWIN) and blank lines above and below. Text is drawn in software in Pixel Operator (regular
 // and bold, a proportional 16 px pixel font, CC0; tables in assets.h);
 // everything drawn is cleaned from the data cache for the video DMA. Palette: UI
 // colours 0..15, the logo 32..255 (gen_assets.py).
@@ -34,6 +35,11 @@ _Static_assert(FB_OFFSET + FB_STRIDE * FB_H <= 0x7E0000u, "the framebuffer ends 
 #define VRAM_PALETTE  (VRAM + 512)
 #define VRAM_TABLE    (VRAM + 640)
 #define LINE_8BPP     (2u << 22)
+#define LINE_BLANK    0u
+#define VIDEO_LINES   720u
+#define FB_TOP        ((VIDEO_LINES - FB_H) / 2u)
+#define FB_LEFT       ((1280u - FB_W) / 2u)
+#define VIDEO_HWIN    (*(volatile uint32_t*)(M9B_CTRL + 0x18u))
 #define VIDEO_CTRL    (*(volatile uint32_t*)M9B_CTRL)
 #define CLOCK_CNT     (*(volatile uint32_t*)(M9B_TIMING + 0xCu))   // CLOCK_HZ
 #define UART_DATA     (*(volatile uint32_t*)M9B_UART)
@@ -220,8 +226,10 @@ void boot_screen_init(void) {
     }
     fb_clean(0, FB_H);
 
-    for (uint32_t y = 0; y < FB_H; y++)
-        VRAM_TABLE[y] = LINE_8BPP | ((FB_OFFSET + y * FB_STRIDE) >> 8);
+    VIDEO_HWIN = (FB_LEFT + FB_W) << 16 | FB_LEFT;
+    for (uint32_t y = 0; y < VIDEO_LINES; y++)
+        VRAM_TABLE[y] = y < FB_TOP || y >= FB_TOP + FB_H ? LINE_BLANK :
+                        LINE_8BPP | ((FB_OFFSET + (y - FB_TOP) * FB_STRIDE) >> 8);
     VIDEO_CTRL = 1;
 }
 

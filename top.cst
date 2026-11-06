@@ -9,6 +9,8 @@
 // ---------------------------------------------------------------
 IO_LOC  "ext_clk" 4;
 IO_PORT "ext_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC  "hdmi_ref" 10;
+IO_PORT "hdmi_ref" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
 
 // ---------------------------------------------------------------
 // Buttons: S1 (pin 88) resets; S2 is pin 87. Active high.

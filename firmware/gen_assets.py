@@ -9,7 +9,7 @@ and 16 rows of up to 16 pixels per character (bit 15 leftmost).
 
 The boot screen is an 8 bpp framebuffer: palette entries 0..15 are the UI
 colours (UI_* in assets.h), 32..255 the logo's (quantized). The logo is a
-chip with gold pins and a gradient "m9b", drawn at 4x and scaled down.
+chip with gold pins and a gradient "m20", drawn at 4x and scaled down.
 
 Usage: gen_assets.py OUT.h [PREVIEW.png]
 """
@@ -129,7 +129,7 @@ def logo():
 
     # "m9b" in a gradient, with a soft shadow.
     font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", int(S * 0.21))
-    text = "m9b"
+    text = "m20"
     tb = d.textbbox((0, 0), text, font=font)
     tw, th = tb[2] - tb[0], tb[3] - tb[1]
     tx, ty = (S - tw) // 2 - tb[0], int(S * 0.44) - th // 2 - tb[1]
@@ -140,11 +140,11 @@ def logo():
     tgrad = gradient((S, S), [(0.0, (90, 230, 255)), (0.5, (170, 140, 255)), (1.0, (255, 110, 210))], horizontal=True)
     img.paste(tgrad, (0, 0), tmask)
 
-    # "RV32IM" under it.
+    # "RV32IMF" under it.
     small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", int(S * 0.075))
     d = ImageDraw.Draw(img)
-    sb = d.textbbox((0, 0), "RV32IM", font=small)
-    d.text(((S - (sb[2] - sb[0])) // 2 - sb[0], int(S * 0.64)), "RV32IM", font=small, fill=(120, 136, 176))
+    sb = d.textbbox((0, 0), "RV32IMF", font=small)
+    d.text(((S - (sb[2] - sb[0])) // 2 - sb[0], int(S * 0.64)), "RV32IMF", font=small, fill=(120, 136, 176))
 
     return img.resize((LOGO, LOGO), Image.LANCZOS)
 

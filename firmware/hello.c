@@ -18,7 +18,7 @@
 
 // Video RAM (see rtl/vram.v): font at word 0 (128 chars x 16 rows, byte
 // char * 16 + row), palette at word 512 (256 x RGB565), line table at word
-// 640 (480 entries, see rtl/video_engine.v).
+// 640 (720 entries, see rtl/video_engine.v).
 #define VRAM         ((volatile uint32_t*)M9B_VRAM)
 #define VRAM_TABLE   (VRAM + 640)
 
@@ -564,7 +564,7 @@ int main(void) {
     boot_sys(SYS_CPU, "VexiiRiscv RV32IMF Zba Zicbop, 54 MHz", UI_TEXT);
     boot_sys(SYS_CACHE, "8 KB fetch, 16 KB data (write-back)", UI_TEXT);
     boot_sys(SYS_MEM, "8 MB SDRAM, 108 MHz, 32 bits", UI_TEXT);
-    boot_sys(SYS_VIDEO, "720x480 59.94 Hz HDMI", UI_TEXT);
+    boot_sys(SYS_VIDEO, "1280x720 60 Hz HDMI", UI_TEXT);
     boot_sys(SYS_AUDIO, "48 kHz 16-bit stereo (HDMI)", UI_TEXT);
     // The tests and benchmarks run before the interrupts start: the chime's
     // interrupt alone took half the CPU and halved the numbers.
