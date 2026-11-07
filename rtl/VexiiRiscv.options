@@ -5,7 +5,7 @@
 sbt "runMain vexiiriscv.Generate --xlen 32 --physical-width 24 --with-rvm --with-rvZcbm --with-rvZba --lsu-software-prefetch --reset-vector 0 --allow-bypass-from 0 --with-btb --with-ras --relaxed-branch --relaxed-shift --regfile-async --fetch-l1 --fetch-wishbone --fetch-l1-sets 128 --fetch-l1-ways 1 --fetch-l1-mem-data-width-min 64 --lsu-l1 --lsu-l1-wishbone --lsu-wishbone --lsu-l1-sets 128 --lsu-l1-ways 2 --lsu-l1-mem-data-width-min 64 --with-rvZicboz --lsu-l1-word-writes --lsu-l1-wishbone-unbuffered --div-radix 4 --btb-hash-width 11 --btb-target-width 21 --region base=0,size=20000,main=1,exe=1 --region base=800000,size=800000,main=1,exe=1 --region base=400000,size=400000,main=0,exe=0 --with-rvf --fma-reduced-accuracy"
 // (Not --fpu-ignore-subnormal: it flushed subnormals in flw/fsw, which must
 // move bits unchanged; QuakeC keeps integers in float fields.)
-// (--performance-counters 4, for ../m20-quake's make PERF=1 (per-region
+// (--performance-counters 4, for ../quake's make PERF=1 (per-region
 // cycles, instructions, cache waits, branch misses, back-end stalls): it
 // fits (76% logic, CPU Fmax 63 MHz) and passes the simulation's FPU checks
 // (sim/fw_fpu, sim/fw_fpu2), but on the board it computed wrong float

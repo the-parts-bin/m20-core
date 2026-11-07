@@ -1,6 +1,6 @@
 // The span engine's arithmetic, in integers only: the reference for the
 // RTL (rtl/span_core.v). Shared by the Quake port's span_engine.c
-// (../m20-quake) and sim/spantest (the RTL's test vectors, sim/run_span.sh),
+// (../quake) and sim/spantest (the RTL's test vectors, sim/run_span.sh),
 // so that both compute the same thing bit for bit. See span_engine.c for
 // what it does.
 //
