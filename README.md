@@ -1,57 +1,53 @@
-# m9b core: a VexiiRiscv SoC for the Tang Nano 9K
+# m20 core: a VexiiRiscv SoC for the Tang Nano 20K
 
-A RISC-V system on the Tang Nano 9K (Gowin GW1NR-LV9QN88PC6/I5) with
-cached access to the on-package 8 MB HyperRAM and HDMI video and audio
-driven by DMA.
+A RISC-V system on the Tang Nano 20K (Gowin GW2AR-LV18QN88C8/I7) with
+cached access to the chip's embedded 8 MB SDRAM, 1280×720 HDMI video and
+audio driven by DMA, and a span engine that draws perspective-textured
+spans for the games. It is the m9b SoC (Tang Nano 9K) moved to the bigger
+chip; the names in the software (`m9b_map.h`, `M9B_PSRAM_BASE`, `m9b.ld`,
+`\x1bM9BRESET`) are kept from there, so the ports build for both.
 
-- **CPU:** VexiiRiscv (RV32IM + Zba + Zicbom + Zicbop + Zicboz, radix-4 divider) at 36 MHz, on the PSRAM
-  controller's clock tree (half its clock). Its L1 caches use
-  64-byte lines on 64-bit Wishbone buses:
+- **CPU:** VexiiRiscv, RV32IMF + Zba + Zicbom + Zicbop + Zicboz, radix-4
+  divider, at 54 MHz (half the SDRAM controller's clock). Its L1 caches
+  use 64-byte lines on 64-bit Wishbone buses:
   - instruction L1: 8 KB, direct-mapped
   - data L1: 16 KB, 2-way set-associative, write-back (stores write whole
-    words, see Notes: the BSRAM byte enables misbehave)
-- **User flash:** the GW1NR-9's 76 KB on-chip flash at `0x00000000`,
-  cached and read-only. The firmware runs from it in place. Its writable
-  data and stack are in the top 128 KB of PSRAM, so programs load from
-  the start of PSRAM (below).
-- **HyperRAM:** both 4 MB dies, interleaved word by word into 8 MB. It is
-  cached at `0x800000`. The same controller also DMAs video lines and
-  audio samples into an on-chip buffer (`hr_ram`).
-- **Video:** 720×480 at 59.94 Hz over HDMI. The picture is built line by line
-  from a per-line table: each visible line is 16 bpp RGB565, 8 bpp
-  paletted (720 pixels, or 2× from a window), or blank, with a per-line
-  horizontal scroll offset. Text is drawn in software (the hardware text
-  mode was removed to free logic and a block RAM).
-- **Audio:** 48 kHz 16-bit stereo, sent in the HDMI data islands and played
-  from two 1 KB halves that the CPU refills on interrupt.
-- **Interrupts:** vertical blank, and one per audio half finished.
-- **SPI:** one master for the on-board 4 MB SPI flash (P25Q32U) and the
-  SD card slot.
+    words, see Notes)
+- **Boot ROM:** 4 KB of block RAM at `0x000000`. It finds the SDRAM's read
+  latency, then copies the firmware from the SPI flash into SDRAM and runs
+  it (Boot).
+- **SDRAM:** the GW2AR-18's embedded 64 Mbit SDRAM (2M × 32), cached at
+  `0x800000`. The same controller DMAs video lines, audio samples and the
+  span engine's texels and pixels.
+- **Video:** 1280×720 at 60 Hz over HDMI, built line by line from a
+  per-line table: each line is 16 bpp RGB565, 8 bpp paletted, or blank,
+  at 1× or doubled horizontally, with a per-line scroll offset.
+- **Span engine:** Quake's span drawing in hardware (perspective-correct
+  texturing, z, lighting from a lightmap, RGB565 output), fed through a
+  command FIFO (Span engine). Used by Quake, OpenLara, Descent and System
+  Shock.
+- **Audio:** 48 kHz 16-bit stereo in the HDMI data islands, played from
+  two 1 KB halves that the CPU refills on interrupt.
+- **Interrupts:** vertical blank, and one per audio half finished, and
+  USB reports.
+- **SPI:** one master for the on-board 8 MB SPI flash (W25Q64, holding the
+  bitstream, the firmware and a disk image) and the microSD slot.
 - **USB host:** two low-speed ports, each for a keyboard, mouse or gamepad
-  (nand2mario's `usb_hid_host`, with fixes, one engine for both ports). Tested with a keyboard and a
-  mouse at the same time.
-- **Serial loader:** `tools/run.py` uploads a program into PSRAM and runs
-  it, then acts as a terminal (see Serial loader).
-
-![System diagram: clock domains, units, caches and buffers](doc/system.svg)
-
-Dashed regions are clock domains; yellow boxes are block RAM or PSRAM; red
-boxes are on the board, outside the chip. The bridge and the transfer RAM
-(`hr_ram`) connect domains: the bridge between the CPU and the controller,
-which share a clock tree, the transfer RAM between the controller and the
-video side, which don't. (`doc/system.svg` is plain SVG, edited by hand.)
+  (nand2mario's `usb_hid_host`, with fixes, one engine for both ports).
+- **Serial loader:** `tools/run.py` uploads a program into SDRAM through
+  the board's BL616 USB bridge and runs it, then acts as a terminal.
 
 ## Sources
 
-The SoC's own parts were written for m9b: the PSRAM controller (grown from
-an earlier test design of the author's), the bridge, the video and audio
-engine, the SPI master, the UART, the user flash reader, the boot
-firmware, the SD driver, the runtime and the tools. It also uses, or was
-built from:
+The SoC's own parts were written for the m9b and moved here: the bridge,
+the video and audio engine, the SPI master, the UART, the boot firmware,
+the SD driver, the runtime and the tools. New on the m20: the SDRAM
+controller, the boot ROM, the span engine and the flash disk. It also
+uses, or was built from:
 
 | Part | Upstream | Version | Here |
 |---|---|---|---|
-| CPU | [SpinalHDL/VexiiRiscv](https://github.com/SpinalHDL/VexiiRiscv) (Charles Papon) | `dev` at `42268af`, plus m9b's options from the fork [the-parts-bin/m9b-VexiiRiscv](https://github.com/the-parts-bin/m9b-VexiiRiscv), branch `m9b` at `b4c9beb` | `rtl/VexiiRiscv.v`, generated (Notes) |
+| CPU | [SpinalHDL/VexiiRiscv](https://github.com/SpinalHDL/VexiiRiscv) (Charles Papon) | upstream `9f70315` plus our options, from the fork [the-parts-bin/m9b-VexiiRiscv](https://github.com/the-parts-bin/m9b-VexiiRiscv), branch `research` at `a8a482b` | `rtl/VexiiRiscv.v`, generated (`rtl/VexiiRiscv.options`, Notes) |
 | HDMI encoder | [hdl-util/hdmi](https://github.com/hdl-util/hdmi) (Sameer Puri) | | `rtl/hdmi/` |
 | USB host | [nand2mario/usb_hid_host](https://github.com/nand2mario/usb_hid_host) (based on hi631's work) | `678b013` | `rtl/usb_hid_host*` |
 | FAT filesystem | [FatFs](https://elm-chan.org/fsw/ff/) (ChaN) | R0.16 | `firmware/fatfs/` |
@@ -60,186 +56,148 @@ built from:
 | Music renderer | [Wohlstand/libADLMIDI](https://github.com/Wohlstand/libADLMIDI) | `ef98fab` (fetched by `tools/midirender/build.sh`) | `tools/midirender/` |
 | PLLs, block RAM wrappers | Gowin's IP generator | | `rtl/gowin_*/` |
 
-The first versions of the design ran [FemtoRV32](https://github.com/BrunoLevy/learn-fpga)
-(Bruno Levy) with its UART, then LiteX's VexRiscv; both are gone (they are
-in the history). What changed in the third-party parts is under Changes to
-the third-party parts, below.
+The m9b's history (the earlier CPUs, the HyperRAM controller, its timing
+steps) is in that repository; this one starts at `a9bc610`, the m9b SoC
+on the Tang Nano 20K.
 
 ## Files
 
 | File | Contents |
 |---|---|
-| `rtl/top.v` | clocks, resets, HDMI, test-pattern option (`HDMI_TEST_PATTERN`) |
-| `rtl/soc.v` | CPU, memory buses, I/O registers, clock-domain crossings |
-| `rtl/hyperram.sv` | PSRAM controller: cache-line transfers and DMA |
-| `rtl/psram_bridge.v` | 64-byte line buffers between the data L1 and the controller |
-| `rtl/video_engine.v` | scanout (line table, the three pixel modes), audio playback, DMA requests, IRQ events |
-| `rtl/vram.v`, `rtl/gen_vram_init.py` | video RAM (palette, line table) and its initial contents (`vram_init0.hex`, the old text mode's 8×16 font, is no longer used) |
-| `rtl/ufm.v` | user flash (FLASH608K) read controller, one 32-bit word per 4 cycles |
+| `rtl/top.v` | clocks, resets, HDMI and audio packing |
+| `rtl/soc.v` | CPU, memory buses, I/O registers, clock-domain crossings (the register map is in its header comment) |
+| `rtl/sdram_ctrl.v` | SDRAM controller: cache-line transfers, DMA blocks, the span engine's port |
+| `rtl/psram_bridge.v` | 64-byte line buffers between the CPU's L1s and the controller (named after the m9b's PSRAM) |
+| `rtl/video_engine.v` | scanout (line table, the pixel modes), audio playback, DMA requests, IRQ events |
+| `rtl/span_engine.v`, `rtl/span_core.v` | the span engine: command FIFO, texel cache, write buffers, palette and lighting stages (`span_engine.v`); the per-span arithmetic (`span_core.v`) |
+| `rtl/span_recip_rom.v`, `rtl/gen_span_rom.py` | the span engine's reciprocal table |
+| `rtl/bootrom.v`, `rtl/gen_bootrom.py` | the boot ROM's contents, generated from `bootrom/` |
+| `rtl/vram.v`, `rtl/gen_vram_init.py` | video RAM (palette, line table) and its initial contents |
 | `rtl/spi.v` | SPI master (mode 0, 8 or 32 bits per transfer, programmable clock) |
-| `rtl/Ram_1w_1rs.v` | unused: SDPB-based RAM for SpinalHDL's black boxes (see Notes) |
-| `rtl/gpu.sv` | the old 1280-wide test pattern, used only with `HDMI_TEST_PATTERN` |
-| `rtl/hdmi/` | HDMI 1.4 encoder (Sameer Puri's core, MIT or Apache 2.0, `LICENSE-*`; one clock per pixel, pipelined TMDS encoder) |
-| `rtl/VexiiRiscv.v` | the CPU, generated from VexiiRiscv (MIT, `VexiiRiscv.LICENSE`; see Notes) |
-| `rtl/gowin_*/` | Gowin primitives' wrappers: the PLLs, `hr_ram`'s block RAM (`dpb_8k32_64.v`), the HDMI test pattern's RAMs (made with Gowin's IP generator; these `.v` files are the source now) |
 | `rtl/uart.v` | UART: programmable bit period, 16-byte receive FIFO, reset string |
 | `rtl/usb_port.v` | one USB port's registers, clock crossing and reset (two instances in `soc.v`; the host core serves both) |
 | `rtl/usb_hid_host*.v`, `.hex`, `rtl/gen_usb_rom.py` | nand2mario's USB HID host (Apache 2.0, `usb_hid_host.LICENSE`), with the changes listed under USB host |
+| `rtl/hdmi/` | HDMI 1.4 encoder (Sameer Puri's core, MIT or Apache 2.0, `LICENSE-*`) |
+| `rtl/VexiiRiscv.v`, `rtl/VexiiRiscv.options` | the CPU, generated (MIT, `VexiiRiscv.LICENSE`), and how |
+| `rtl/gowin_*/` | Gowin primitives' wrappers: the two PLLs and the dual-port block RAM |
+| `rtl/top.sdc`, `top.cst` | timing constraints and pins |
+| `bootrom/` | the boot ROM's program (SDRAM check, firmware copy) |
+| `firmware/` | `hello.c` (boot tests, benchmarks, start-up chime), `boot.c` (boot screen and SD program browser), `loader.c` (serial loader), `sd.c`, `flashdisk.c`, `diskio.c` + FatFs, `span_core.h` (the span engine's reference model), `m20_image.h` + `mkimage.py` (the firmware image in the flash) |
+| `firmware/fonts/` | Pixel Operator regular and bold (CC0 1.0): the boot screen's font |
+| `runtime/` | what the programs link with: `syscalls.c` (picolibc's system calls: console on the UART, files on the SD card or flash disk through FatFs), `trap_entry.S` and `trap.c` (interrupts, misaligned loads/stores emulated, the PC-sampling profiler, trap reports), `string.c` (`memcpy`/`memmove`/`memset` with `cbo.zero`), `shot.c` (screenshots over the UART), `m9b.ld` (the memory map) |
 | `tools/run.py` | host side of the serial loader, and a terminal |
-| `tools/usbdiag/` | USB diagnostics, run through the loader (see USB host) |
-| `tools/sdput/` | writes files to the SD card through the board (see SD card) |
-| `tools/gw_sh.sh` | runs the Gowin IDE's Tcl shell (`build.sh`, `tests/bsram_be`) |
-| `tools/midirender/` | renders MIDI-type music (MID, XMI, HMP via MIDI) with libADLMIDI's OPL3 emulation, optionally with a game's own AIL timbre library (`-a`), and `finish.py` makes the 24 kHz mono WAV files the ports stream, at a common loudness (-18 LUFS, peaks at most -1 dBFS); used by the Descent, Ultima VII and System Shock music scripts (Doom's uses its libADLMIDI build), at a pinned libADLMIDI version so that renders repeat exactly |
-| `tools/m9bctl.py` | drives a running program over the UART: screenshots (`shot OUT.png`) and keys (`keys ...`), for testing without watching the screen |
-| `tools/prof.py` | maps a profile build's PC samples (from its UART log) to functions: `prof.py ELF LOG` |
-| `firmware/` | `hello.c` (boot tests, benchmarks, start-up chime), `boot.c` (boot screen and SD program browser), `sd.c`, `diskio.c` + FatFs, `loader.c`; `gen_assets.py` makes `assets.h` (logo, palette, fonts) |
-| `firmware/fonts/` | Pixel Operator regular and bold (Jayvee Enaguas, CC0 1.0, `PixelOperator-LICENSE.txt`): the boot screen's proportional 16 px font |
-| `runtime/` | what the programs on the SD card link with: `syscalls.c` (picolibc's system calls: console on the UART, files on the SD card through FatFs), `trap_entry.S` and `trap.c` (interrupts, misaligned loads/stores emulated, the PC-sampling profiler), `string.c` (`memcpy`/`memmove`/`memset` without misaligned accesses, with `cbo.zero`), `m9b.ld` (the memory map, see Building). The game ports (in m9b-system) build them with their own sources |
-| `sim/` | simulations (see below) |
+| `tools/sdput/` | writes files to the SD card through the board (SD card) |
+| `tools/sdimg/` | makes an SD card image (exFAT, 128 KB clusters) with the firmware's FatFs |
+| `tools/mkdisk/` | makes the flash disk image and writes it into the SPI flash |
+| `tools/m9bctl.py` | drives a running program over the UART: screenshots, keys, profiles |
+| `tools/tdrun.py` | a Quake timedemo run in one process that never stops reading the UART |
+| `tools/prof.py` | maps a profile build's PC samples to functions: `prof.py ELF LOG` |
+| `tools/soak/` | SDRAM soak test (instruction and data refills, write-backs) with the video running |
+| `tools/vexii_safe_ram.py` | rewrites a generated `VexiiRiscv.v` so no block RAM is read and written at the same address (Notes) |
+| `tools/bl616flash.py` | reads or writes the BL616's flash through its ROM bootloader |
+| `tools/usbdiag/` | USB diagnostics, run through the loader |
+| `tools/midirender/` | renders MIDI-type music with libADLMIDI's OPL3 emulation for the ports' music |
+| `tools/gw_sh.sh` | runs the Gowin IDE's Tcl shell |
+| `tests/sdram_dumb/`, `tests/bsram_be/` | stand-alone designs: the SDRAM with one clock, and the block RAM byte-enable test |
+| `sim/` | simulations (Simulation) |
 
 ## Clocks
 
 | Clock | Frequency | Source | Used by |
 |---|---|---|---|
-| `hdmi_bit_clk` | 135 MHz | `pll_hdmi` (27 × 5) | TMDS serializers (OSER10 FCLK, DDR) |
-| `pixel_clk` | 27 MHz | `hdmi_bit_clk` / 5 (CLKDIV) | HDMI encoder, video engine, `hr_ram` port A |
-| `cpu_clk` | 36 MHz | `system_clk` / 2 (CLKDIV) | **CPU**, I/O (UART, SPI, USB registers, video RAM writes), user flash, the bridge's CPU side |
-| `memory_clk` | 144 MHz | `pll_main` (27 × 16 / 3) | PSRAM I/O (OSER4/IDES4 FCLK) |
-| `system_clk` | 72 MHz | `pll_main` CLKOUTD | PSRAM controller, bridge's controller side, `hr_ram` port B |
-| `usb_clk` | 12 MHz | `pll_main` CLKOUTD3 (48 MHz) / 4 (CLKDIV) | USB HID host (needs exactly 12 MHz) |
 | `ext_clk` | 27 MHz | oscillator | `pll_main`'s reference, heartbeat LED |
+| `system_clk` | 108 MHz | `pll_main` (27 × 4) | SDRAM controller and the SDRAM's clock pin, the bridge's controller side, the span engine's write-back path |
+| `cpu_clk` | 54 MHz | `system_clk` / 2 (CLKDIV) | **CPU**, I/O, the span engine, the bridge's CPU side |
+| `usb_clk` | 12 MHz | `system_clk` / 9 (counter) | USB HID host |
 | `hdmi_ref` | 74.25 MHz | the MS5351, pin 10 | `pll_hdmi`'s reference |
+| `hdmi_bit_clk` | 371.25 MHz | `pll_hdmi` (74.25 × 5) | TMDS serializers (OSER10, DDR) |
+| `pixel_clk` | 74.25 MHz | `hdmi_bit_clk` / 5 (CLKDIV) | HDMI encoder, video engine, audio |
 
-The pixel clock is the serializer clock divided down, so the OSER10s'
-parallel and serial clocks are phase-aligned by construction. The two PLLs
-have unrelated output phases, so everything between the pixel clock and
-`pll_main`'s clocks (CPU, controller) goes through synchronizers:
-
-- configuration levels: two flops each
-- audio pointer writes and IRQ events: toggles
-- the DMA start and busy handshake (video engine and controller)
-- video RAM: written on `cpu_clk`, read on `pixel_clk` (dual-clock BSRAM)
-
-**The CPU and the controller are synchronous** (`cpu_clk` = `system_clk` /
-2 through a CLKDIV, one clock group in `top.sdc`, so the paths between them
-are timed, with one 72 MHz period each way). The bridge's line request and
-ack cross with one flop each (`SYNC` / `LINE_SYNC` parameters) instead of
-two-flop synchronizers; straight through, they reached deep logic (the
-CPU's bus handshake, the controller's arbitration) in half a CPU cycle.
-The bridge answers a refill's first beat in the cycle the ack arrives.
+The CPU and the SDRAM controller are synchronous (one clock group in
+`top.sdc`; paths between them get one 108 MHz period), so the bridge's
+line request and ack cross with one flop each. The pixel clock comes from
+the other PLL, so everything between it and `pll_main`'s clocks goes
+through synchronizers (toggles for events, two flops for levels, the
+dual-clock video RAM and line buffers).
 
 **Time base.** `CLOCK_CNT`, the UART's bit period and the SPI divider all
-count CPU clock cycles (36 MHz). Software takes the numbers from
+count CPU cycles (54 MHz). Software takes the numbers from
 `firmware/clock.h` (`CLOCK_HZ`, `CLOCK_PER_MS`, `UART_DIV_FOR()`,
 `SPI_DIV_FOR()`), and `tools/run.py` computes its dividers from the same
-clock (115200 baud is 313, 921600 is 39; the reset value is 312).
-`soc.v`'s `CPU_36MHZ = 0` goes back to a 27 MHz CPU clock (the earlier
-design's).
+clock. A program built for another clock rate prints garbage and can
+boot-loop: that's not a hardware fault.
 
-`top.sdc` declares the groups (oscillator, `pll_main`'s PSRAM clocks, the
-USB clocks, and `pll_hdmi`'s) as asynchronous. PSRAM ran at 162 MHz before
-the USB clock needed a divisible PLL frequency.
+**Timing.** At the last build (`place_option` 1, `route_option` 2,
+`build.tcl`): `clk_cpu` 62.7 MHz against 54, `clk_sys` 151.6 against 108,
+`clk_pix` 111.6 against 74.25, `clk_usb` 97.1. Logic 84% (17244/20736;
+CLS 91%), registers 55%, BSRAM 35/46, DSP 12.5/24. Fmax swings by several
+MHz between near-identical builds: check the timing summary after every
+build, and never keep a build with negative slack.
 
-**Timing.** At the last build (`place_option` 0, `route_option` 2,
-`build.tcl`), `clk_cpu` reached 37.78 MHz against the 36 MHz needed and
-`clk_sys` 79.66 MHz against 72 (`clk_pix` 56.4, `clk_usb` 58.7). Logic use
-is 88% (7560/8640; CLS 4150/4320, 97%) and BSRAM 25/26: the device is
-close to full and the margin thin, so check the timing summary after every
-build. At this utilisation Fmax depends a lot on placement: `place_option`
-1/2/3 give identical results, as do 0/4, so there are two placements to
-choose from, and `route_option` 0, 1 and 2 differ by several MHz from
-build to build, so try the others when one fails. The Gowin options
-`-retiming` and `-replicate_resources` changed nothing. Meeting 36 MHz
-took `--relaxed-shift` in VexiiRiscv, the one-flop crossings above, a
-registered `init_ready` in `hyperram.sv` (its 14-bit compare fed the
-arbitration every cycle), and a false path for the controller's reset to
-the I/O serializers.
-
-**How the CPU got here** (Doom's timedemo, `../doom`, is the benchmark;
-times to the same tic, lower is better):
-
-| Step | `clk_cpu` | Timedemo |
-|---|---|---|
-| 27 MHz CPU (`CPU_36MHZ = 0`) | | tic 2000 in 144.1 s |
-| 36 MHz CPU (Zba, Zicbop) | 38.75 MHz | 110.9 s (1.30x); memory benchmarks +31-34% |
-| + SPI at 18 MHz, the bridge's early first beat | | 108.5 s |
-| 2-way data L1 with word writes, read acks from registers, SD High Speed, `cbo.zero` memset/memcpy | 36.83 MHz | tic 4250 in 194.93 s (21.8 fps), against 225.99 s with the direct-mapped data L1 |
-| + 24-bit addresses (Memory map) and the unbuffered data L1 bus (`--lsu-l1-wishbone-unbuffered`: a miss one cycle shorter) | 37.86 MHz | 194.42 s (0.6%) |
-| + radix-4 divider (`--div-radix 4`: a 32-bit divide in about 16 cycles instead of 32; +164 logic cells) | 37.78 MHz | 192.13 s (1.2%); System Shock +8% (7.4 fps against 6.9: its texture mapper divides per span) |
-
-**Measured, not adopted:**
-- Zbb: +566 logic cells, CLS 98%, `clk_cpu` 32-33 MHz and `clk_sys` 61-65
-  MHz: doesn't fit.
-- Without `--relaxed-branch` (branches resolved a stage earlier): the
-  timedemo 1.0% faster, but `clk_cpu` 36.06 MHz (0.05 ns of slack) with
-  place option 1 only, and with the unbuffered bus as well 31-33.5 MHz
-  (the branch resolution path from execute to fetch).
-
-| BSRAM user | Blocks |
-|---|---|
-| CPU | 18: data L1 8 (four 1024 × 32 arrays, two per way, written in whole words) + 2 tags; fetch L1 4 + 1 tags; branch predictor (BTB) 1 (36-bit entries, see Notes); register file 2 |
-| video RAM | 2 (palette and line table; the text mode's font block is gone) |
-| `hr_ram` | 4 |
-| USB HID host's microcode ROM | 1: a pROM (`rtl/usb_hid_host_rom.v`, generated by `rtl/gen_usb_rom.py`) |
+**Why 54 MHz.** 60/120 MHz meets timing and runs Quake, but its frame-hash
+timedemo draws wrong frames now and then (more under load, and more on
+one board than the other); 57/114 was worse. At 54/108 both boards give
+identical frames. See Notes.
 
 ### HDMI clock
 
-720p needs 371.25 MHz for the serializers. From the 27 MHz oscillator that's
-27 * 55 / 4, a comparison frequency of 6.75 MHz, and the jitter was enough for
-one monitor to show streaks and lose sync, while another was fine. So the
-reference is 74.25 MHz from the board's MS5351 clock generator, on pin 10.
-Its output 0 is off by default. Set it once per board, in the BL616's console
-(on the serial port, Ctrl+X, Ctrl+C, Enter; `choose uart` to leave):
+720p needs 371.25 MHz for the serializers. From the 27 MHz oscillator that
+is 27 × 55 / 4, a comparison frequency of 6.75 MHz, and the jitter was
+enough for one monitor to show streaks and lose sync. So the reference is
+74.25 MHz from the board's MS5351 clock generator, on pin 10. Its output 0
+is off by default. Set it once per board, in the BL616's console (on the
+serial port, Ctrl+X, Ctrl+C, Enter; `choose uart` to leave):
 
     pll_clk O0=74250K -s
 
-`-s` keeps it over power cycles. Without it there's no picture.
+`-s` keeps it over power cycles. Without it there's no picture. The TMDS
+outputs drive 12 mA.
 
 ## Memory map
 
-Addresses are 24 bits: the CPU is generated with a 24-bit physical width
-(`--physical-width 24`), so its PCs, address registers, adders and cache
-tags are 24 bits, and any access at or above 16 MB traps (access fault).
-Software takes the map from `firmware/m9b_map.h` (all the ports build with
-`-I core/firmware`); the linker scripts and the start-up code's stack
-pointers repeat the numbers.
+Addresses are 24 bits (the CPU is generated with `--physical-width 24`:
+any access at or above 16 MB traps). Software takes the map from
+`firmware/m9b_map.h` (all the ports build with `-I core/firmware`).
 
 | Address | Device |
 |---|---|
-| `0x000000`–`0x012FFF` | user flash (76 KB, cached, read-only; writes are ignored) |
-| `0x800000`–`0xFFFFFF` | HyperRAM (8 MB, cached): programs load from `0x800000` (up to 7.5 MB); the boot screen's framebuffer is at `0xF80000` and the firmware's data and stack at `0xFE0000`–`0xFFFFFF`, both free once a program runs |
+| `0x000000`–`0x000FFF` | boot ROM (4 KB, cached, read-only; aliased up to `0x01FFFF`); reset vector 0 |
+| `0x800000`–`0xFFFFFF` | SDRAM (8 MB, cached): programs load from `0x800000` (up to 7 MB); the firmware runs at `0xF00000`, its boot screen framebuffer is at `0xF80000` and its data and stack at `0xFE0000`–`0xFFFFFF`, all free once a program runs |
 | `0x410000` | UART DATA: write sends a byte; read returns `{tx_busy, rx_valid, rx_data[7:0]}` and takes the byte from the receive FIFO |
 | `0x410004` | UART STATUS: bit 0 tx busy, bit 1 rx valid, bit 2 rx overrun (write 1 to clear) |
-| `0x410008` | UART DIV: bit period in CPU clock cycles (reset 312 = 115200 baud; 39 = 921600, 24 = 1.5 M, 12 = 3 M) |
+| `0x410008` | UART DIV: bit period in CPU cycles (reset 469 = 115200 baud; 59 = 921600, 18 = 3 M) |
 | `0x420000`–`0x4217FF` | video RAM (palette and line table from `0x800`; 32-bit word writes only) |
 | `0x430000` | VIDEO_CTRL: bit 0 video enable |
 | `0x430004` | IRQ_PENDING: bit 0 vblank, bit 1 audio half A done, bit 2 half B done, bit 3 USB report (write 1 to clear) |
 | `0x430008` | IRQ_ENABLE (same bits) |
 | `0x43000C` | AUDIO_CTRL: bit 0 audio enable |
-| `0x430010` | AUDIO_PTR_A: PSRAM byte offset (256-byte aligned) of 1 KB of samples; a write DMAs it into half A (only bits 22:8 are kept) |
+| `0x430010` | AUDIO_PTR_A: SDRAM byte offset (256-byte aligned) of 1 KB of samples; a write DMAs it into half A |
 | `0x430014` | AUDIO_PTR_B: the same for half B |
-| `0x430018` | VIDEO_HWIN: bits 9:0 first column, 25:16 end column of 2× lines (reset 40, 680) |
-| `0x440000`–`0x44000C` | x_cnt, y_cnt, frame_cnt (pixel clock, read unsynchronized), CLOCK_CNT (CPU clock cycles, 36 MHz) |
+| `0x430018` | VIDEO_HWIN: bits 10:0 first column, 26:16 end column of the window (reset 0, 1280) |
+| `0x440000`–`0x44000C` | x_cnt, y_cnt, frame_cnt (pixel clock, read unsynchronized), CLOCK_CNT (CPU cycles) |
 | `0x450000` | SPI_DATA: write sends a byte (starts a transfer); read returns the last byte received |
 | `0x450004` | SPI_CTRL: bit 0 flash CS, bit 1 SD CS (1 = selected), bit 4 drive the flash pins, bit 8 busy (read-only) |
-| `0x450008` | SPI_DIV: bits 7:0 div, SCLK = 36 MHz / (2 × (div + 1)); 0 gives 18 MHz, the reset value 44 400 kHz. Bit 8: SD High Speed, SCLK = 36 MHz on the SD card's pins only (div ignored; see SD card) |
-| `0x45000C` | SPI_STREAM: a read waits for the current transfer (the bus is held), returns its 32 bits (first byte received in bits 7:0, so a word store puts them in order) and starts a 32-bit transfer with MOSI high; a write starts one |
+| `0x450008` | SPI_DIV: SCLK = 54 MHz / (2 × (div + 1)); 0 gives 27 MHz, the reset value 400 kHz |
+| `0x45000C` | SPI_STREAM: a read waits for the current transfer, returns its 32 bits (first byte in bits 7:0) and starts a 32-bit transfer with MOSI high; a write starts one |
 | `0x45001C` | SPI_LAST: the same read, without starting another transfer |
-| `0x460000` | USB_STATUS: bits 1:0 device (0 none, 1 keyboard, 2 mouse, 3 gamepad), bit 2 the core's watchdog (see USB host), bits 15:8 report count; write bit 0: hold the USB core in reset (it re-enumerates when released) |
-| `0x460004` | USB_KEYS: {key3, key2, key1, modifiers} of the last report (its bytes 4, 3, 2, 0; these three registers hold the raw bytes whatever the device, so check USB_STATUS's type first) |
-| `0x460008` | USB_KEYS2: key4 (byte 5) |
-| `0x46000C` | USB_MOUSE: {dy, dx, buttons} of the last report (bytes 2, 1, 0) |
-| `0x460010` | USB_DEBUG: {connected, host driving, D−, D+} in bits 17:14, microcode pc in bits 9:0, for diagnostics; one flop, not synchronized as a word |
-| `0x460014` | USB_MOUSE_POS: {y, x}, 16-bit running sums of a mouse's dx and dy (they wrap: subtract two readings) |
-| `0x460020`–`0x460034` | the same six registers for the second port |
+| `0x460000`–`0x460014` | USB port 0: STATUS, KEYS, KEYS2, MOUSE, DEBUG, MOUSE_POS (USB host) |
+| `0x460020`–`0x460034` | USB port 1, the same |
+| `0x470000`–`0x470010` | PERF: L1 bus counters (only in builds with `PERF_COUNTERS`) |
+| `0x480000` | SDRAM_CFG: bits 5:4 extra read capture delay (the read latency the boot ROM picks); write bit 8 re-runs the SDRAM's init sequence; read bit 16 init done |
+| `0x490000`–`0x49003C` | SPAN_CMD: a write to `0x490000 + 4r` pushes register r's value into the span engine's FIFO (r = 0: a span); it waits while the FIFO is full |
+| `0x490040`–`0x49004C` | SPAN_FB_BASE, SPAN_FB_STRIDE, SPAN_ZB_BASE, SPAN_ZB_STRIDE (SDRAM byte offsets; strides in pixels) |
+| `0x490050` | SPAN_STATUS: bit 31 busy (queued, drawing or not yet written), bits 9:0 FIFO entries used |
+| `0x490054`–`0x49005C` | SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES: counters (pixels drawn, texel cache misses, CPU cycles busy) |
+| `0x490060`, `0x490064` | SPAN_PAL_INDEX, SPAN_PAL_DATA: the engine's palette, RGB888 (a write to DATA sets one entry and counts the index up) |
 
-The I/O region (`0x400000`–`0x7FFFFF`, a 64 KB window per device) is
-uncached and goes through the CPU's cacheless data bus. The single interrupt goes to the machine external
-interrupt input (`mie` bit 11).
+The I/O region (`0x400000`–`0x7FFFFF`) is uncached and goes through the
+CPU's cacheless data bus. The single interrupt goes to the machine
+external interrupt input (`mie` bit 11).
 
-PSRAM offsets given to the video engine are in the interleaved space, as
-the CPU sees it at `0x800000`. Anything written through the cache must
-be written back (`cbo.clean`) before DMA reads it.
+SDRAM offsets given to the video engine, the audio and the span engine are
+byte offsets from `0x800000`. Anything written through the data cache must
+be written back (`cbo.clean`, or `cbo.flush`) before DMA reads it, and a
+buffer DMA writes must not have stale lines in the cache.
 
 ## Video
 
@@ -247,620 +205,345 @@ be written back (`cbo.clean`) before DMA reads it.
 
 | Range | Contents |
 |---|---|
-| `0x0000`–`0x07FF` | unused (was the text mode's font); writes are dropped |
-| `0x0800`–`0x09FF` | palette: 256 × RGB565, entry *i* at `0x800 + 2i` (initialised xterm-style) |
-| `0x0A00`–`0x153F` | line table: one 32-bit entry per line (480 used, room for 720) |
+| `0x0000`–`0x07FF` | unused (the m9b's text-mode font was here); writes are dropped |
+| `0x0800`–`0x09FF` | palette: 256 × RGB565, entry *i* at `0x800 + 2i` |
+| `0x0A00`–`0x153F` | line table: one 32-bit entry per line, 720 |
 
 **Line table entry** (from bit 0 up):
 
 | Bits | Field |
 |---|---|
-| `[14:0]` | PSRAM source, in 256-byte blocks |
+| `[14:0]` | SDRAM source, in 256-byte blocks |
 | `[21:15]` | scroll offset into the first block, in 2-byte units |
-| `[23:22]` | mode: 0 blank, 1 16 bpp RGB565, 2 8 bpp paletted, 3 reserved (blank; was text) |
+| `[23:22]` | mode: 0 blank, 1 16 bpp RGB565, 2 8 bpp paletted, 3 reserved (blank) |
 | `[27:24]` | reserved |
-| `[28]` | 8 bpp: 2× horizontally, each source byte two pixels from column VIDEO_HWIN start, black outside the window |
+| `[28]` | 2× horizontally: each source pixel makes two, from column VIDEO_HWIN start; columns outside the window are black |
 | `[31:29]` | reserved |
 
-A 16 bpp line is 1440 bytes and an 8 bpp line 720 bytes (one palette index
-per byte). There used to be a 90-column text mode (character and attribute
-cells over an 8×16 font in video RAM); it was removed in favour of drawing
-text in software (the boot screen does), which freed about 250 logic cells
-and a block RAM.
+A line fetches at most 7 blocks (1792 bytes, one of them for a scroll
+offset that straddles a block): up to 1536 bytes of pixels, 768 pixels at
+16 bpp. So the usual screens are 640 × 360 at 16 bpp, 2× (Quake,
+OpenLara, Descent), or 8 bpp lines doubled; a 320-wide screen is doubled
+once more by the program's copy, and rows are repeated by pointing several
+lines at the same row.
 
-**Line fetch.** At the start of line L's horizontal blanking (x = 736), the
-engine reads line L + 2's entry and DMAs its data into one of two 7-block
-line buffers in `hr_ram`. The CPU can change table entries at any time; a
-change takes effect two lines later. The vblank interrupt, at the start of
-line 480, is the natural point to rewrite the table for the next frame.
+**Line fetch.** At the start of line L's horizontal blanking the engine
+reads line L + 2's entry and DMAs its data into one of two line buffers in
+`hr_ram`. The CPU can change table entries at any time; a change takes
+effect two lines later. The vblank interrupt, at the start of line 720, is
+the natural point to rewrite the table for the next frame.
+
+## Span engine
+
+`rtl/span_engine.v` draws Quake's textured spans (D_DrawSpans8 +
+D_DrawZSpans) into a frame buffer and z buffer in SDRAM. `firmware/span_core.h`
+is the reference: the C model the RTL is checked against bit for bit
+(`sim/run_span.sh`), and which the ports use on the PC.
+
+- **Commands** go through a 512-entry FIFO (SPAN_CMD): a surface's
+  registers (texture base, s/z, t/z and 1/z planes with their exponents,
+  extents), then its spans `{count, v, u}`, each up to 1024 pixels. A
+  register write waits until the pixels in flight are done.
+- **Lit spans:** sub-commands LIT_A and LIT_B (bits 31:30 of a span
+  command) select a texture that wraps at power-of-two sizes and a
+  lightmap of up to 31 × 31 samples, loaded into block RAM; each pixel is
+  the palette's colour times the bilinear light (128 = 1.0, up to 2.0),
+  RGB565. Texels 224..255 are left unlit (Quake's fullbright colours).
+- **Per pixel** after `span_core`: the texel from a 2 KB direct-mapped
+  texel cache (32 lines of 64 bytes), the palette, the shading (DSP), and
+  two 64-byte write buffers each for the frame and z buffers, written back
+  through the SDRAM controller's engine port with byte masks. Z is always
+  written (a program that needs none points SPAN_ZB at a dummy row with
+  stride 0).
+- **Busy** covers everything queued, drawing or not yet written back: when
+  it drops, all pixels are in SDRAM.
+
+The texel cache suits Quake's surface cache and 64-wide textures (Descent:
+under 1% misses); textures read across their rows miss much more (OpenLara's
+256-wide pages, Shock's 128 × 128 floors: 10-40%).
 
 ## Audio
 
 Samples are 32-bit words: left in bits 15:0, right in bits 31:16. Each half
 holds 256 samples, 5.33 ms of sound. The engine plays half A, then half B,
-and so on. When it moves on from a half, it raises that half's interrupt. To
-refill the half, the CPU writes the samples to PSRAM, cleans them from the
-cache, and writes that half's pointer register, which DMAs the data into
-`hr_ram`. With AUDIO_CTRL off the engine sends silence.
+and so on; when it moves on from a half it raises that half's interrupt.
+To refill the half, the CPU writes the samples to SDRAM, cleans them from
+the cache, and writes that half's pointer register, which DMAs the data in.
+With AUDIO_CTRL off the engine sends silence.
 
-## SPI flash
+## Boot
 
-The on-board P25Q32U (4 MB, JEDEC ID `85 60 16`) is on pins 59–62: CLK,
-CS#, MOSI and MISO. These are the FPGA's MSPI configuration pins, so
-`build.tcl` sets `use_mspi_as_gpio`. The FPGA boots from its internal
-flash, not from this one.
+1. **The boot ROM** (`bootrom/`, 1.8 KB of 4 KB) writes a 7 KB pattern at
+   each of the four read latencies, flushes it from the data cache and
+   reads it back, and keeps the first that works (SDRAM_CFG), printing the
+   map on the UART (`sdram: read latency .#..`). Its stack sits in cache
+   sets the pattern never touches, so it works while the latency is wrong.
+2. It reads the firmware image's header at `0x100000` in the SPI flash
+   (`firmware/m20_image.h`: magic, size, load address, entry, checksum),
+   copies the code into SDRAM (`0xF00000`), checks the sum, writes it back
+   from the cache and jumps.
+3. **The firmware** runs its tests (store widths through the L1, the SD
+   card, a cached SDRAM test, code in SDRAM, a benchmark, the interrupts,
+   the SPI flash), plays the start-up chime and shows the boot screen: a
+   browser of the SD card's (or the flash disk's) `.BIN` programs, and the
+   serial loader's prompt.
 
-**Rules for firmware:**
+**The SPI flash** (W25Q64, 8 MB, on the FPGA's MSPI pins 59-62):
 
-- Set SPI_CTRL bit 4 while using the flash and clear SPI_CTRL (0) when done,
-  so the pins float. The JTAG write of the internal flash (`build.sh`)
-  failed while a design was driving them: the board was dead afterwards
-  and needed a replug.
-- Keep bit 4 set between commands. It drives CS# high; the pins' pull-ups
-  alone rise too slowly, and the flash then misses the end of a command
-  (a write-enable, say).
+| Offset | Contents |
+|---|---|
+| `0x000000` | the FPGA's bitstream (about 0.9 MB), boot ROM included |
+| `0x100000` | the firmware image (up to 512 KB) |
+| `0x200000` | a FAT disk image (up to 6 MB), read like the SD card when no card answers (`firmware/flashdisk.c`; written by `tools/mkdisk/mkdisk.sh`) |
 
-**Tested:** read (`0x03`) at 13.5 MHz and 3.4 MHz, 4 KB sector erase
-(`0x20`, about 10.4 ms) and 256-byte page program (`0x02`, about 1.4 ms),
-checked on the last sector (`0x3FF000`). The first bytes hold someone
-else's RISC-V image (Sipeed's or a tutorial's). `openFPGALoader -b
-tangnano9k --external-flash` can write this flash from the PC, but that
-hasn't been tried yet.
+The flash pins are the configuration pins (`use_mspi_as_gpio`): set
+SPI_CTRL bit 4 while using the flash and clear SPI_CTRL when done, so the
+pins float. Keep bit 4 set between commands, or CS# rises too slowly on
+the pull-ups alone and the flash misses the end of a command.
 
 ## SD card
 
-The slot is on pins 36 (SCLK), 37 (MOSI/CMD), 38 (CS#/DAT3) and 39
-(MISO/DAT0), all LVCMOS33 with pull-ups. It shares the SPI master with the
-flash (SPI_CTRL bit 1 is its CS). SCLK and MOSI go to the card whenever
-the flash isn't selected, so the >= 74 initialization clocks are just
-bytes sent with no CS set.
+The microSD slot is on pins 81 (CS#/DAT3), 82 (MOSI/CMD), 83 (SCLK), 84
+(MISO/DAT0), sharing the SPI master with the flash (SPI_CTRL bit 1 is its
+CS). The driver (`firmware/sd.c`) initializes in SPI mode at 400 kHz
+(CMD0, CMD8, ACMD41 with CS released between tries, CMD58), then switches
+to 27 MHz and, with CMD6, to High Speed. Test cards: 59.6 GB SDXC, exFAT,
+128 KB clusters.
 
-`sd_test()` in `hello.c` initializes the card and then reads only:
+**Reading:** `sd_read()` always uses CMD18 and leaves it running, so a
+following read of the next sector carries on and the access latency is
+paid once per sequential run; a read elsewhere, a write or `sd_stop()`
+ends it with CMD12. **Call `sd_stop()` before using the SPI for anything
+else** (the flash) and before starting another program. Data blocks come
+in through SPI_STREAM. A 412 KB program reads in about 145 ms (2.9 MB/s).
 
-1. 80 clocks at 400 kHz (SPI_DIV 44), then CMD0 (expect `01`).
-2. CMD8 with `0x1AA`: `01` plus the echo means an SD v2 card.
-3. CMD55 + ACMD41 (HCS set) until R1 is `00`. **CS has to be released,
-   with 8 clocks, between tries.** Keeping CS low throughout, the test
-   card (64 GB SDXC) stayed idle for 2570 tries, while releasing it made
-   it ready after 2 tries (4 ms).
-4. CMD58: OCR bit 30 set means SDHC/SDXC, which uses sector addressing.
-5. SPI_DIV 0 (18 MHz; 13.5 MHz on the 27 MHz design), then CMD6 to
-   switch the card to High Speed: if its status block (byte 16) says
-   function 1, SPI_DIV bit 8 (36 MHz; a bitstream without it ignores the
-   bit and stays at 18). `-DSD_NO_HIGH_SPEED` skips it. Then CMD9 (CSD:
-   the capacity), and reads of sector 0 (the MBR) and the first
-   partition's boot sector.
+**Filesystem:** FatFs R0.16 (`firmware/fatfs/`), exFAT, long file names,
+read-only unless built with `-DFF_FS_READONLY=0` (the runtime and
+`tools/sdput` are: the games write their saves and settings).
 
-On the test card: OCR `C0FF8000`, 59 638 MB, and partition 1 is type `07`
-at sector 32768, with boot sector OEM name `EXFAT`.
-
-**Reading data:** `sd_read()` always uses CMD18 and leaves it running:
-the card waits mid-transfer, CS low, and a following read of the next
-sector just carries on, so the card's access latency is paid once per
-sequential run instead of once per request (FatFs reads a file sector by
-sector when the pieces are small). A read elsewhere, a write or
-`sd_stop()` ends it with CMD12. **Call `sd_stop()` before using the SPI
-for anything else** (the flash) and before starting another program
-(`loader_start()` does). If a program stopped with the read still open
-(or after a reset), CMD0 gets no proper answer: `sd_init()` then sends
-CMD12 and tries again. The data blocks come in through SPI_STREAM:
-the next 32-bit transfer runs while the CPU stores the last word, so the
-SPI clock hardly pauses. With SPI_DATA a byte took about 50 CPU cycles
-(0.54 MB/s), the I/O-bus round trips costing twice the 16-cycle transfer.
-
-| Read (4 MB WAD file, through FatFs, 27 MHz design) | SPI_DATA, CMD17 | SPI_STREAM, CMD18 |
-|---|---|---|
-| in 64 KB pieces | 7.8 s (0.54 MB/s) | 3.7 s (1.13 MB/s) |
-| in 1000-byte pieces | 10.8 s | 6.8 s |
-
-**High Speed (36 MHz):** in SPI mode a card is only rated to 25 MHz, so
-the 18 MHz above was the limit; after CMD6 it is rated to 50. The SPI
-master toggles SCLK on the CPU clock, so 36 MHz needs a clock edge in the
-middle of a CPU cycle: with SPI_DIV bit 8 the master moves one bit per
-CPU cycle and, instead of its own SCLK, raises `bit_on` during each bit;
-`soc.v` makes the pin's clock from it with a `system_clk` (72 MHz) flop,
-low in the first half of the cycle and high in the second. The bit is on
-MOSI for the whole cycle (the card samples at the rising edge, mid-cycle)
-and MISO is sampled at the end of the cycle, 27.8 ns after the falling
-edge at which the card changed it. That is the same point as at 18 MHz
-(its half period is also one CPU cycle), so the read margin is unchanged:
-the pins' delays plus the card's output delay (at most 14 ns) have to fit
-in 27.8 ns. The flash stays on the ordinary path (no High Speed clock).
-In simulation (`sim/run_sd.sh`, card with 14 ns output delay and 6/4 ns
-pin delays), 8 sectors in one call took 70 279 CPU cycles at 18 MHz
-(2.1 MB/s) and 37 511 at 36 MHz (3.9 MB/s).
-
-**Driver and filesystem:**
-
-- `firmware/sd.c` / `sd.h`: `sd_init()`, `sd_read()`, `sd_stop()` and
-  `sd_write()` (CMD24, or CMD25 for runs of sectors), plus `spi_xfer()`.
-- `firmware/fatfs/`: FatFs R0.16 (ChaN, BSD-style license in
-  `LICENSE.txt`). `ffconf.h` is set to read-only (unless built with
-  `-DFF_FS_READONLY=0`, as `tools/sdput` is), exFAT, long file names
-  in a static buffer, code page 437 and volume labels. Writing is one
-  option away (`FF_FS_READONLY`).
-- `firmware/diskio.c`: connects FatFs to the SD driver (`disk_write` only
-  in a writable build).
-- `firmware/libc.c` and `include/string.h`: the C functions FatFs and GCC
-  need.
-
-The boot test mounts the volume, lists it two levels deep and reads the
-first file of 64 KB or more. On the test card it mounted exFAT with 128 KB
-clusters and read 117 KB in 89 ms (1.3 MB/s; 301 ms before SPI_STREAM and
-CMD18).
-
-**Writing files without taking the card out** (`tools/sdput/`, built on
-first use): `sdput.py` loads `sdput.bin` through the serial loader, which
-resets the board, and talks to it at 921600 baud. The board writes the
-files with a writable FatFs build, creating missing directories, reads
-each file back and sends its checksum, which the host compares with its
-own.
+**Writing files without taking the card out** (`tools/sdput/`):
+`sdput.py` loads `sdput.bin` through the serial loader and talks to it at
+921600 baud. The board writes each file with a writable FatFs build,
+creating missing directories, reads it back and sends its checksum.
 
 - `sdput.py sync DIR` brings the card up to date with DIR, a card's file
-  tree on the PC (`../sdcard/out/card`, built by
-  `../sdcard/make_sdcard.sh`; `make sync` at the top). As rsync does, it
-  compares each file's size and time with the card's: the files sdput
-  writes get the PC file's time (FAT's fields, UTC). A file of the same
-  size with another time is checksummed on the board (about 2.2 MB/s) and
-  only sent if it differs; then it just gets the time. Nothing on the card
-  is deleted, and `U7/exult.cfg` (Exult keeps its settings there; also
-  `--keep PATH`) is only sent when missing. `--dry-run` lists what it would
-  send.
-- `sdput.py put LOCAL REMOTE [...]` sends files; `ls [DIR]` lists a
-  directory with sizes and times; `rawtest` saves the card's last sector,
-  writes a pattern to it, reads it back and restores it.
+  tree on the PC (`../sdcard/out/card`): as rsync does, by size and time
+  (the files sdput writes get the PC file's time); a file of the same size
+  with another time is checksummed on the board and only sent if it
+  differs. Nothing on the card is deleted.
+- `sdput.py put LOCAL REMOTE [...]`, `ls [DIR]`, `rm REMOTE [...]`,
+  `rawtest` (a write test on the card's last sector, restored after).
 
-**Protocol** (`sdput.c`): the loader's frames, with the checksum also
-covering the block number and length. File data goes in windows of 64
-blocks (128 KB): the host sends them back to back, the board puts each in
-its RAM slot and acknowledges it ('k' and the block number), the host
-resends what wasn't, then COMMIT writes the window to the card in one go
-while the host waits: the UART has a 16-byte FIFO and no interrupt, so the
-board can't receive while it writes. Nothing slow may happen between two
-bytes (the FIFO lasts 0.17 ms): the checksum is summed as the bytes come
-in, and the data goes straight to its slot (copying 2 KB through the cache
-afterwards lost bytes). About 80 KB/s, against 70 when each 2 KB block
-waited for its answer; the rest of the 89 KB/s the link carries goes to
-the card writes (about 0.13 s per window). The QUIT command sends the board
-back to 115200 baud at once, so that the next run's reset string works; it
-also does so after 3 s of silence. The core firmware builds FatFs
-read-only; the games write their saves and settings.
+**Protocol** (`sdput.c`): the loader's frames, each a full 2 KB block.
+File data goes in windows of 64 blocks (128 KB): the host sends them back
+to back, the board acknowledges each, the host resends what wasn't, then
+COMMIT writes the window to the card (with the last block's length) while
+the host waits: the UART has a 16-byte FIFO and no interrupt, so the board
+can't receive while it writes. **A last window of 5 to 63 blocks is padded
+to 64 frames** (COMMIT still writes only the real ones): such windows
+wedged the BL616 bridge at their last frame, every time, until a replug.
+About 80 KB/s.
 
 ## Serial loader
 
-`tools/run.py prog.bin` uploads a program into PSRAM and runs it, then
-turns into a terminal: board output goes to stdout, keys go to the board,
-and Ctrl-] quits. Close `tio` first, since the script needs the port to
-itself. Useful options:
+`tools/run.py prog.bin` uploads a program into SDRAM and runs it, then
+turns into a terminal (board output to stdout, keys to the board, Ctrl-]
+quits). Options: `--listen N` (print the output for N seconds instead),
+`--baud` (the transfer rate, default the fastest that works: 3 Mbaud),
+`--port`, `--no-reset`, `--addr` (default `0x800000`; the loader takes
+programs from `0x800000` up to `0xF00000`).
 
-- `--listen N`: print the output for N seconds instead of the terminal.
-- `--baud`: the transfer rate (see below).
-- `--port`: the serial device. By default the external adapter (CP210x or
-  FTDI) if one is plugged in, else the BL702.
-- `--no-reset`: skip the reset.
-- `--addr`: the load address (default `0x800000`). The loader takes
-  programs from `0x800000` up to `0xF80000` (the boot screen's
-  framebuffer, then the firmware's own RAM).
+**Reset.** It first sends `\x1bM9BRESET`. `rtl/uart.v` matches that string
+on every received byte, independently of the CPU, and resets the whole
+system like the reset button, as long as the UART is at 115200 baud.
 
-**Reset.** It first sends `\x1bM9BRESET`. `rtl/uart.v` matches that
-string on every received byte, independently of the CPU, and resets the
-whole system like S2. So a hung program can be replaced too, as long as
-the UART is at 115200. A serial break would be the usual way, but the
-board's USB-serial chip doesn't pass breaks on.
+**Protocol** (`firmware/loader.h`): the firmware matches `\x1bM9BLOAD` and
+a divider byte, answers `READY` and switches rate; frames of up to 2048
+bytes with a Fletcher-style checksum follow, answered `K` or `N`; after
+the last block the board cleans the loaded range from the cache, runs
+`fence.i` and jumps.
 
-**Protocol** (`firmware/loader.h`):
+**The BL616** (the board's USB bridge; it emulates an FT2232: interface 0
+JTAG, interface 1 the UART on pins 69/70):
 
-1. The firmware's main loop matches `\x1bM9BLOAD` followed by a divider
-   byte, answers `READY`, and switches to that rate. It disables
-   interrupts and video during the transfer.
-2. Frames follow: `0xA5`, block number, length (up to 2048), data, and a
-   Fletcher-style checksum. The board answers `K`, or `N` plus a reason,
-   and the host resends a bad frame.
-3. After the last block the board cleans the loaded range from the cache,
-   runs `fence.i` and jumps.
-
-**The BL702 USB-serial chip** (it emulates an FT2232) has quirks:
-
-- It applies a new baud rate only when the port is opened, and then it
-  uses the rate set before the open. `run.py` sets the rate, closes the
-  port, reopens it and sets it again.
-- It corrupts bytes now and then, even at 115200: about one 2 KB frame
-  in 15 fails its checksum and is resent. The board reports checksum
-  mismatches, not timeouts or FIFO overruns.
-- Its link seems to get into a bad state after heavy use, needing a
-  replug.
-- 1.5 Mbaud worked (a 421 KB upload in about 4 s) but less reliably.
-  115200 (about 40 s) is the dependable choice.
-
-Reflashing the BL702 with Sipeed's open-source debugger firmware is a
-possible fix.
-
-**An external adapter** avoids all that. A CP2102 on the J5 port uploads a
-421 KB program at 921600 baud in 4.8 s with no frame resent (`run.py`
-starts at 921600 on a CP210x; 1 Mbaud and up don't work with its fixed
-rate table).
+- Keep reading the UART until the board is quiet. When a program prints
+  and nothing reads the port, the BL616 hangs (UART and JTAG) until the
+  board is replugged; end a session with the reset string while still
+  reading (`tools/tdrun.py` and `m9bctl.py` do). A run at the wrong baud
+  rate defeats the reset, with the same result.
+- Only one process may use the port: a leftover reader garbles the
+  transfer.
+- Two boards report the same USB serial number, so `/dev/serial/by-id`
+  can't tell them apart: pin each tool to a port by its USB path
+  (`/dev/serial/by-path/`, and `openFPGALoader --busdev-num`).
+- Two boards and a monitor on one USB hub dropped the hub when HDMI
+  started; give each board its own port.
 
 ## USB host
 
 Two ports served by one copy of nand2mario's `usb_hid_host` (low speed,
-1.5 Mbit/s: HID keyboards, mice and gamepads in boot protocol) on the 12 MHz
-clock. It enumerates each port's device and then keeps it alive and polls
-it, switching between the ports once per millisecond frame.
+1.5 Mbit/s: HID keyboards, mice and gamepads in boot protocol) on the
+12 MHz clock. It enumerates each port's device and then keeps it alive and
+polls it, switching between the ports once per millisecond frame.
 
-**Wiring** (header J5, LVCMOS33, 4 mA, internal pull-downs), for USB-A
-sockets:
+**Wiring** (LVCMOS33, internal pull-downs): port 0 on pins 41 (D−) and 42
+(D+), port 1 on pins 54 (D−) and 56 (D+), the SSPI configuration pins
+(`use_sspi_as_gpio`). Fit 15 kΩ resistors from D− and D+ to ground on each
+socket, as the USB spec asks of a host: without them a USB/PS-2 combo
+keyboard sometimes comes up in PS/2 mode and never answers. A low-speed
+device pulls D− up, so the pulled-up pin tells which wire is D−
+(USB_DEBUG, `tools/usbdiag/usbstate`).
 
-| Socket | Port 0 | Port 1 |
-|---|---|---|
-| D− (pin 2, usually white) | pin 25 | pin 27 |
-| D+ (pin 3, usually green) | pin 26 | pin 28 |
-| VBUS (pin 1) | 5V (header J6) | 5V |
-| GND (pin 4) | GND (header J6) | GND |
-
-**Fit 15 kΩ resistors from D− and D+ to ground** on each socket, as the
-USB spec asks of a host. Without them it mostly works (the tests ran
-without them), but the test keyboard (a USB/PS/2 combo) sometimes comes up
-in PS/2 mode with both lines high, and then never answers: always when the
-board powers up with the keyboard plugged in (the unconfigured FPGA's pins
-have weak pull-ups), and now and then when it is plugged into the running
-design. Only unplugging it gets it out of that state. `usbstate` shows it
-as "both" high. A load or flash of the FPGA also failed its CRC check
-every time while such a keyboard sat on the design's USB pins. A low-speed device
-pulls D− up to 3.3 V through 1.5 kΩ, so the pulled-up pin tells which wire
-is D− whatever the socket's markings say. USB_DEBUG shows it (D− high while
-idle), and `tools/usbdiag/usbstate` prints it.
-
-**Registers** (`rtl/usb_port.v`): each report is announced with a toggle,
-and the CPU side copies the core's report bytes 0–5, which hold until the
-next report (at least 1 ms), a few cycles later. The report counter
-increments, a mouse's motion is added to USB_MOUSE_POS (so a program that
-polls once a frame loses none), and IRQ bit 3 is set (either port). The firmware's main loop echoes a keyboard's keys (US
-layout) on the UART.
+**Registers** (`rtl/usb_port.v`, per port): STATUS (bits 1:0 device type:
+0 none, 1 keyboard, 2 mouse, 3 gamepad; bit 2 the core's watchdog; bits
+15:8 report count; write bit 0 holds the core in reset), KEYS (report
+bytes 4, 3, 2, 0), KEYS2 (byte 5), MOUSE (bytes 2, 1, 0), DEBUG
+(connected, host driving, D−, D+, microcode pc), MOUSE_POS (16-bit running
+sums of the mouse's motion). Each report sets IRQ bit 3.
 
 **Changes to the upstream core** (`rtl/usb_hid_host.v`, marked `m9b`):
 
-- **Watchdog:** it resets the microcode if nothing arrives for a while,
-  but the `start` instruction (wait for the device's reply) reset it on
-  every cycle while waiting. A device that never answered hung the core
-  for good. Now only a reply that has begun counts.
-- **Watchdog after a reset:** the counter wasn't cleared by the core's
-  reset, and when it fired it left the output enabled. Fired during a bus
-  reset, that held the bus in SE0 forever. Now reset clears it, and firing
-  releases the bus.
-- **Debug output** (`dbg_ukp`, USB_DEBUG).
-- **Raw report bytes:** upstream decodes the report into key, mouse and
-  gamepad outputs by device type, and `mouse_dx`/`dy` were cleared right
-  after the report pulse. The core now keeps bytes 0–5 of the last report
-  as they came (any device type), held until the next report, and
-  software decodes them.
-- **Smaller:** the 1 ms frame timer is outside (`usb_sof` in `soc.v`),
-  the watchdog counts frames instead of 12 MHz cycles (10 bits, was 24),
-  and the microcode pc is 10 bits (was 14; the program is 536 nibbles).
-  With the raw bytes and one synchronizing flop on USB_DEBUG, that saved
-  about 90 logic cells and 165 registers for the two ports (commit
-  8ceeeef). A differential simulation against the previous core (random
-  device traffic, 12 seeds of 1.5 s) matched cycle for cycle except for
-  the watchdog's new timeout.
-- **One engine for both ports:** the microcode waits for the next 1 ms
-  frame (WAIT) between bursts of transactions, and only its pc, return
-  address, W register and connected flag are live across a WAIT. So when
-  the running port reaches a WAIT before its frame and the other port has
-  a frame pending, the engine swaps those with the other port's saved copy
-  and runs that port. Each port keeps its own bus drive (a bus reset holds
-  SE0 across frames), watchdog and device type; the descriptor and report
-  buffers are shared (the descriptor fields are checked within one burst,
-  and `usb_port.v` copies the report bytes within cycles of the report). A
-  port held in reset gives the engine to the other. One port's poll delays
-  the other's keep-alive by up to about 0.3 ms, well within the 3 ms after
-  which a device suspends. A new **transaction timeout** (START to the end
-  of the receive routine, 2048 cycles, about 170 us) sends a port whose
-  device doesn't answer back to the start of its program; before, that
-  waited for the watchdog (768 ms), which would now stall the other port
-  too. Saved about 136 logic cells and 150 registers over two engines.
-  Tested with `sim/run_usb.sh` (see Simulation) and on the board.
-
-The watchdog fires after 768 ms without a reply (it was about 1 s), and
-USB_STATUS bit 2 (upstream's `conerr`) is its top bit, set from 512 ms: it
-comes on every 768 ms whenever no device is enumerated, including
-with nothing plugged in. It is not a connection error in itself.
+- **Watchdog:** only a reply that has begun counts (a device that never
+  answered hung the core for good); it is cleared by the core's reset and
+  releases the bus when it fires.
+- **Raw report bytes:** bytes 0-5 of the last report are kept as they
+  came, whatever the device, and software decodes them.
+- **Smaller:** the 1 ms frame timer is outside, the watchdog counts frames,
+  the microcode pc is 10 bits.
+- **One engine for both ports:** at each WAIT for the next frame, the
+  engine swaps its few live registers with the other port's saved copy; a
+  transaction timeout (about 170 µs) sends a port whose device doesn't
+  answer back to the start of its program. Tested with `sim/run_usb.sh`
+  and on the board.
 
 **Diagnostics** (`tools/usbdiag/`, `make`, then `tools/run.py
-tools/usbdiag/build/<name>.bin --listen 10`; add `--no-reset` to look at a
-state without resetting the USB cores):
+tools/usbdiag/build/<name>.bin --listen 10`): `usbstate` (line levels and
+the microcode's time per port), `usbbus` (every bus change for 600 ms),
+`usbreport` (each report).
 
-- `usbstate`: for each port in turn, for 1 s, the share of time the device looked connected and
-  the host drove the bus, the line levels, and where the microcode spent
-  its time (addresses in upstream's `ukp.s`).
-- `usbbus`: resets port 0's core (`make clean; make PORT=1` for port 1) and records every change of {host driving,
-  D−, D+} for 600 ms: bus reset, keep-alives, packets, and whether the
-  device answers. At about 1.4 samples per µs it shows activity, not bits.
-- `usbreport`: each report on either port (keys, or mouse buttons, motion
-  and USB_MOUSE_POS). It stops printing reports after 200, and an idle
-  keyboard sends one every 500 ms.
+## SDRAM controller
 
-**Bring-up notes:**
+`rtl/sdram_ctrl.v`, for the embedded 2M × 32 SDRAM (4 banks × 2048 rows ×
+256 columns), on `system_clk`:
 
-- The first socket breakout had D+ and D− the other way round from its
-  silkscreen, and a contact problem. The keyboard was detected but never
-  answered, and mice showed no pull-up at all. A different connector fixed
-  everything.
-- The second port's first connector showed both lines high with the
-  keyboard: that was the PS/2 fallback above, not the connector.
-- The core's packets were checked in simulation (a pulled-up D−, the bus
-  decoded: SETUP and DATA0 with valid CRCs, 8 clocks per bit).
-
-## PSRAM controller
-
-- **Configuration:** CR0 = `0x8f1c` on both dies: 6-clock fixed 2× latency,
-  128-byte wrapped bursts. It is written about 200 µs after reset, past
-  tVCS. The chip is rated for 166 MHz at this latency.
-- **Burst types:** cache-line transfers are 8-beat bursts, cut short by
-  raising CS#. DMA uses full 256-byte blocks, 128 bytes per die. The
-  W955D8MBYA has no linear bursts, so every burst wraps within the CR0
-  length.
-- **Priority:** cache-line requests (the CPU is stalled on them) go before
-  DMA, and are slotted in between DMA bursts.
-- **Calibration:** `CLK_DELAY` 67 and `READ_DELAY` 71 were set on this
-  board at 148.5 MHz; they also passed at 162 MHz and pass at the
-  current 144 MHz.
+- **One clock:** `system_clk` drives the controller and the SDRAM's clock
+  pin, with no phase shift; commands and write data leave on its rising
+  edge, and read data is sampled on a rising edge `rd_extra` clocks after
+  the earliest (SDRAM_CFG; the boot ROM picks it). The pin's routing delays
+  the SDRAM's clock a little, which gives writes their margin
+  (`tests/sdram_dumb` showed this works up to 162 MHz). The earlier phase
+  shift, IODELAYs and falling-edge capture are gone.
+- **Transfers:** ACTIVE, then 8-word bursts back to back, the last with
+  auto-precharge, so no row is left open and a refresh fits between any
+  two transfers. Cache lines are 2 bursts, DMA blocks 8.
+- **Priorities:** refresh, then cache lines (the CPU is stalled on them),
+  then the span engine and DMA blocks, one block at a time so that lines
+  get in between.
+- The span engine's request toggle goes through a flop before the
+  controller uses it, as the bridge's does (Notes).
 
 ## Building
 
 Requires a `riscv64-unknown-elf-gcc` toolchain (Ubuntu's
-`gcc-riscv64-unknown-elf`), Python 3, `openFPGALoader`, and the Gowin IDE
-(Gowin EDA V1.9.11.03 Education, free from Gowin's site, which needs no
-license file for the GW1NR-9). The scripts find the IDE through
-`GOWIN_HOME`, the directory holding `bin/gw_sh` (default `~/gowin/IDE`), and
-run it through `tools/gw_sh.sh`, which sets up the libraries it needs on a
-current distribution. The simulations take Gowin's primitives from
-`$GOWIN_HOME/simlib/gw1n/prim_sim.v` and need Icarus Verilog.
+`gcc-riscv64-unknown-elf`, with `picolibc-riscv64-unknown-elf` for the
+programs), Python 3, `openFPGALoader`, and the Gowin IDE (Gowin EDA
+V1.9.11.03 Education). The scripts find the IDE through `GOWIN_HOME`, the
+directory holding `bin/gw_sh` (default `~/gowin/IDE`), and run it through
+`tools/gw_sh.sh`. The simulations need Icarus Verilog and take Gowin's
+primitives from `$GOWIN_HOME/simlib/`.
 
 ```
-./build.sh            # firmware + bitstream, then flash both
-./build.sh --build    # firmware + bitstream only
-./build.sh --flash    # flash the existing bitstream and firmware
-./build.sh --fw       # rebuild the firmware only and flash it (no synthesis)
+./build.sh            # boot ROM, firmware, bitstream, then write the flash
+./build.sh --build    # build only
+./build.sh --flash    # write the existing bitstream and firmware
+./build.sh --fw       # rebuild the firmware and write only it (no synthesis)
+./build.sh --sram     # load the bitstream into the FPGA only (lost at power-off)
 ```
 
-**Flashing:** it writes the FPGA's **internal flash**, so the board boots
-the design on power-up:
+Everything goes into the SPI flash over JTAG: the bitstream at 0 (with the
+boot ROM inside it) and the firmware image at `0x100000`. The bitstream
+doesn't depend on the firmware, so a firmware change needs no synthesis.
+With two boards plugged in, pin openFPGALoader to one with `--busdev-num`.
 
-```
-openFPGALoader -b tangnano9k -f --user-flash firmware/firmware.bin impl/pnr/core.fs
-```
+**Before flashing a new design:** the SoC simulation passes
+(`sim/run_soc.sh`, also with `FW=fw_span`), timing is met with no negative
+slack, and a live game runs for at least 10 minutes on the board (a moving
+one: Quake's attract loop, not a timedemo alone). Test every bitstream on
+the board: faults here have depended on the layout (Notes).
 
-That writes the bitstream and the firmware (into the user flash) together
-in about 13 s. openFPGALoader can only write the user flash together with a
-bitstream, but the bitstream doesn't depend on the firmware, so a firmware
-change needs no synthesis. The image is a raw little-endian binary: word *i*
-of the flash is the 32-bit word at file offset 4*i*.
-
-**Linking:** `firmware/link.ld` puts code and read-only data in the flash
-(`.data` is loaded from there) and RAM in the top 128 KB of PSRAM
-(`0xFE0000`) for `.data`, `.bss` and the stack. `crt0.S` copies `.data`
-and clears `.bss`, so a button reset restarts cleanly. The chime's audio
-buffers are in `.bss` too: their refills go on during the boot screen,
-while a program loads from the card.
-
-**Programs** link with `runtime/m9b.ld` (picolibc's script with one
-region, the 8 MB): the image from `0x800000`, where the loader puts it
-and jumps, `.data` in place after the code, then `.bss`, the heap, and the
-stack at the top (`--defsym=__stack_size=...` before `-T`). Once a program
-runs, all of PSRAM is its own.
-
-`build.tcl` uses the higher-effort place & route options, and releases the
-MSPI pins as I/O (see SPI flash).
-
-Both firmware Makefiles link `-lgcc`, for GCC's helpers (64-bit shifts,
-division and so on). There is no C library: code that needs `memset` and
-friends (GCC emits calls to them for things like `= {0}` on arrays) has to
-supply them.
-
-Serial port: 115200 8N1, on two ports at once. TX goes out on both and
-RX is the AND of both (`top.v`), so either works for the console, the
-loader and the reset string (one at a time):
-
-- the board's BL702 (it emulates an FT2232: interface 0 is JTAG,
-  interface 1 the UART), pins 17 (TX) and 18 (RX);
-- an external 3.3 V USB-serial adapter on header J5: pin 29 is the
-  FPGA's TX (to the adapter's RX), pin 30 its RX (pulled up), plus GND
-  (J6). Don't connect the adapter's 5 V or VCC.
-
-`ttyUSB` numbers depend on plug order, so use `/dev/serial/by-id/`: for
-example `tio /dev/serial/by-id/usb-Silicon_Labs_CP2102*` for a CP2102, or
-`.../usb-SIPEED_JTAG_Debugger_*-if01-port0` for the BL702. After replugging
-the board, run `stty -F <port> 115200` before starting `tio` on the BL702,
-or the output comes out garbled. Button S2 is reset.
-
-JTAG sometimes fails, typically after replugging or with HDMI connected:
-`unable to open ftdi device`, a wrong IDCODE, or a CRC failure after
-loading. Replugging fixes it. The board also doesn't behave well when
-powered from both the USB and the HDMI side. Without a terminal,
-openFPGALoader prints only its first lines; run it under
-`script -qec "..." log` to see the result, including the `CRC check` line.
-
-**Internal-flash writes can fail.** With an SD card inserted, about half of
-the writes failed (`CRC check : FAIL`), whether or not the firmware had
-initialized the card. Without a card, every write passed. That points at
-the board's supply rather than the design. openFPGALoader still exits 0,
-so `build.sh` runs it under `script`, checks for `CRC check: Success`, and
-retries up to 3 times. Separately, writes also failed while the design
-drove the MSPI pins, hence the SPI_CTRL bit 4 rule (see SPI flash). After
-a failed write the board is unconfigured, and it sometimes needs a replug
-before the next write works.
+**Linking:** the firmware (`firmware/link.ld`) runs from `0xF00000` with
+its data and stack at `0xFE0000`. Programs link with `runtime/m9b.ld`:
+the image from `0x800000`, where the loader puts it and jumps, then
+`.data`, `.bss`, the heap, and the stack at the top
+(`--defsym=__stack_size=...`). Once a program runs, all of SDRAM is its
+own.
 
 ## Simulation
 
-All simulations use iverilog with Gowin's `prim_sim.v`:
-
-- `sim/run.sh`: PSRAM controller against `psram_model.v`. It covers the CR0
-  write, DMA bursts and line transfers, and `run.sh sweep` tries a range
-  of read delays.
-- `sim/run_video.sh`: video engine, video RAM, `hr_ram` and controller,
-  without the CPU. It checks every pixel of a short frame with all three
-  modes and scroll offsets, plus 300 audio packets.
-- `sim/run_soc.sh`: the whole SoC running `sim/fw/sim_main.c`, loaded into
-  the user flash model through a backdoor. It covers booting from the
-  flash, PSRAM through the caches, code executing from PSRAM, a white frame
-  checked pixel by pixel, vblank interrupts, byte stores in every lane,
-  and the SPI flash (`spi_flash_model.v`: JEDEC ID, and reads through SPI_DATA and SPI_STREAM). Pass
-  `+fst` for a waveform dump. `psram_model.v` holds only 256 KB (addresses
-  wrap), so the test program keeps its buffers between 64 KB and 104 KB:
-  its data and stack, in the top 128 KB, land at 128 KB .. 256 KB. The flash pins have pull-ups
-  in the testbench as on the board; without them, a floating MISO turned
-  into X, which reached a load address and tripped VexiiRiscv's "Multiple
-  way hit" assertion.
-- `sim/run_sd.sh`: the SD driver (`firmware/sd.c`, run by
-  `sim/fw_sd/sd_main.c`) against `sim/sd_card_model.v` (SPI mode: init,
-  CMD6, CMD9, CMD17/18/12), wired to the SD pins with `-DSD_MODEL` and
-  board-like pin delays. It checks the High Speed switch, reads streamed
-  across calls, non-sequential reads, recovery from a read left open and
-  every byte read, and prints the cycles for 8 sectors at 36 and 18 MHz.
-  The model puts out X from 2.5 ns to 14 ns after each falling SCLK edge
-  (the SD output hold and delay limits), so sampling outside the valid
-  window shows up as bad data, and it counts MOSI setup violations.
-  `-DSD_TODLY=19.0` (too slow a card) makes the reads fail.
-- `sim/run_usb.sh`: the USB host core with both ports against two
-  low-speed device models (`sim/usb_ls_device.v`: NRZI and bit stuffing,
-  SETUP/IN with descriptors in 8-byte packets, random NAKs, HID reports on
-  endpoint 1, SET_ADDRESS, bus reset). Scenarios: keyboard + mouse, a dead
-  device (pulled up, never answering) on either port, nothing on port 0,
-  and unplug/replug plus a port reset. It checks the device types, every
-  report the host takes against what the device sent, and the longest
-  keep-alive gap per port; `--old` adds the single-port core of 8ceeeef
-  for reference.
-- `sim/tb_ufm.v`: `ufm.v` against Gowin's FLASH608K model (build command in
-  the file).
-- `sim/tb_uart.v`: `uart.v`. It covers 3 Mbaud with a 1% slow sender, the
-  FIFO and its overrun flag, and a polling CPU's strobe-then-sample reads
-  while bytes arrive at every possible moment (build command in the file).
+- `sim/run_soc.sh`: the whole SoC (`tb_soc.v`) with the boot ROM's
+  simulation build, the firmware image in an SPI flash model and an SDRAM
+  model: boot, SDRAM through the caches, code in SDRAM, a frame checked
+  pixel by pixel, interrupts, byte stores, the SPI flash. `FW=fw_span`
+  runs the span engine's test (`IVFLAGS=-DTIMEOUT_NS=120000000`),
+  `FW=fw_fpu`/`fw_fpu2` the FPU checks, `fw_ww` partial stores against
+  write-backs; `+fst` dumps a waveform; `-DRAM_PROBE` (`sim/ram_probe.v`)
+  counts block RAM reads of an address being written.
+- `sim/run_span.sh`: `span_core.v` against `firmware/span_core.h` on random
+  surfaces and spans.
+- `sim/run_sd.sh`: the SD driver against an SD card model (SPI mode, High
+  Speed, streamed reads, recovery), with board-like pin delays.
+- `sim/run_usb.sh`: the USB host core, both ports, against two low-speed
+  device models (keyboard + mouse, dead devices, unplug/replug).
+- `sim/run_video.sh`: stale (it still names the m9b's HyperRAM files).
 
 ## Notes
 
-- **Why 720×480:** at 1280×720 (742.5 Mbit/s per TMDS channel on emulated
-  LVDS outputs) the link was marginal. Any CPU activity added enough jitter
-  to lose a strict monitor, and a tolerant one showed noise and blinked. We
-  ruled out the TMDS drive strength, PSRAM traffic, the power supply and
-  the HDMI PLL's reference, and the effect changed from build to build with
-  placement. At 270 Mbit/s the link is solid.
-- **VexiiRiscv:** `rtl/VexiiRiscv.v` is generated from the fork
-  [the-parts-bin/m9b-VexiiRiscv](https://github.com/the-parts-bin/m9b-VexiiRiscv),
-  branch `m9b` (`b4c9beb`): upstream `dev` at `42268af` plus the
-  black-box option below, `--lsu-l1-wishbone-unbuffered` (the data L1's
-  bus command without its register stage, see Clocks, Timing),
-  `--with-rvZicboz` (`cbo.zero` fills a line in the data L1 with zeros
-  without reading PSRAM), `--btb-target-width` (with an 11-bit hash and
-  21 target bits a BTB entry is 36 bits, one block instead of two) and
-  `--lsu-l1-word-writes` (the data L1 banks are written in whole CPU
-  words; a store merges its bytes into the word as read, through the L1
-  bypass, which the option turns on). Note the fork's commit here when
-  regenerating. It is generated in the fork's Docker image (entrypoint
-  `bash`; the default one starts a VNC desktop) with:
-  `sbt "runMain vexiiriscv.Generate --xlen 32 --physical-width 24 --with-rvm --with-rvZcbm --with-rvZba --lsu-software-prefetch
-  --reset-vector 0 --allow-bypass-from 0 --with-btb --with-ras
-  --relaxed-branch --relaxed-shift --regfile-async --fetch-l1 --fetch-wishbone
-  --fetch-l1-sets 128 --fetch-l1-ways 1 --fetch-l1-mem-data-width-min 64
-  --lsu-l1 --lsu-l1-wishbone --lsu-wishbone --lsu-l1-sets 128
-  --lsu-l1-ways 2 --lsu-l1-mem-data-width-min 64
-  --with-rvZicboz --lsu-l1-word-writes --lsu-l1-wishbone-unbuffered
-  --div-radix 4
-  --btb-hash-width 11 --btb-target-width 21
-  --region base=0,size=20000,main=1,exe=1
-  --region base=800000,size=800000,main=1,exe=1
-  --region base=400000,size=400000,main=0,exe=0"`.
-  - **24-bit addresses** (`--physical-width 24`, 2026-10-16; the map
-    was 0x00000000 flash, 0x40000000 PSRAM, 0x80000000 I/O): without an
-    MMU VexiiRiscv makes the PC, virtual and physical addresses and the
-    trap value that wide, so every PC copy in the pipeline, the branch
-    and PC adders, the LSU's address stages and the cache tags (19 to 11
-    bits) shrink. It saved 258 logic cells (7621 to 7363) and 190
-    registers, and the CPU clock went from 36.05 to 39.96 MHz (the
-    critical path, BTB read to PC increment, runs through the PC adder).
-    The software moved with it (`firmware/m9b_map.h`).
-  - **Data L1 shape:** 128 sets × 2 ways × 64-byte lines = 16 KB. Each
-    way's bank (1024 × 64) has a write mask per 32-bit word, not per
-    byte, so Gowin makes it from two 1024 × 32 arrays with plain write
-    enables, 2 blocks each: 8 blocks, as the direct-mapped 16 KB took
-    (one 2048 × 8 block per byte lane). On the Doom timedemo the second
-    way is worth 14%: Doom's data misses were mostly conflicts.
-  - **Why word writes: the BSRAM byte enables misbehave.** Before, a
-    partial write with write-mask bit 0 clear often still wrote lane 0
-    (SDPB, x32 and x16). `tests/bsram_be` (all 26 blocks as DPB x16)
-    found the rule on 2026-10-16: when a port writes in two consecutive
-    cycles, a byte lane enabled in the first write and disabled in the
-    second is written anyway, in 10-36% of cases, on every block and at
-    27, 36 and 72 MHz. An idle cycle, a read or a write on the other port
-    in between avoids it, and full-word writes never fail. Gowin's
-    simulation model doesn't do this. So the data L1 never writes partial
-    words: `--lsu-l1-word-writes` makes a store write its whole 32-bit
-    word, its bytes merged over the word as read (through the L1 bypass,
-    which includes stores still in the pipeline). The firmware's store
-    width test checks every lane at boot.
-  - **The black-box option:** `--blackbox-byte-enables`, added in the
-    fork's `src/main/scala/vexiiriscv/Generate.scala`, is currently
-    **not used**. It makes memories with masked writes (the data L1 banks, and the branch
-    predictor, whose one-bit mask is just a write enable) come out as
-    `Ram_1w_1rs` instances, implemented by `rtl/Ram_1w_1rs.v` with SDPB
-    byte enables. That is the path that failed as described above.
-  - **Tag memories:** left for Gowin to place. Forcing them into
-    distributed RAM (`(* syn_ramstyle = "distributed_ram" *)` on the
-    `*_ways_*_mem` arrays) freed about one block per tag memory, for a few
-    percent more logic.
-  - `main=1` regions go through the L1s, as whole-line transfers only; the
-    rest go through the cacheless bus.
-  - `--relaxed-branch` is needed to meet 27 MHz, `--relaxed-shift` (the
-    shifter's result is bypassed a stage later) for 36 MHz. `--relaxed-btb`
-    didn't route (a congestion hotspot), and `--relaxed-btb-hit` needs it.
-  - In simulation its memories start as X, so `sim/vexii_mem_init.vh`
-    zeroes them (also those inside `Ram_1w_1rs` instances, if the
-    black-box option is used). Regenerate it (`sim/gen_vexii_mem_init.py`)
-    whenever the core is regenerated.
-- **User flash timing:** UG295 gives a 25 ns access time. `ufm.v` takes 4
-  CPU cycles per word, dropping XE/YE between words: the datasheet's
-  read diagram does, and Gowin's simulation model only starts a read from
-  idle. A 64-byte line is about 80 cycles; the L1s hide most of that.
-  Programming and erasing from the fabric (PROG/ERASE/NVSTR) aren't wired
-  up yet.
-- **Gowin synthesis quirks:**
-  - no forward references to signals or `localparam`s
-  - no expressions on primitive ports (use wires)
-  - functions may only use their arguments
-  - a byte-enable RAM inferred from an array gets one BSRAM per byte lane
-    (and the BSRAMs' own byte enables are unreliable, see above; the old
-    `ram64.v` boot RAM used them too). The three banks in `vram.v` exist
-    because one 1536-word array was rounded up to 4 blocks.
-- **UART:** `rtl/uart.v` replaced an earlier UART (FemtoRV's
-  `uart_picosoc_shrunk.v`, adapted), which had a fixed divider and a
-  one-byte buffer. Its receive FIFO pops in the
-  cycle the CPU samples the data, judged by the FIFO state at that point;
-  judging at the strobe read a byte twice when it arrived between the two
-  (`sim/tb_uart.v` tests exactly that).
-- **Unused files:** `Ram_1w_1rs.v` (the black-box option above) and
-  `gpu.sv` with its RAMs (the `HDMI_TEST_PATTERN` option, still drawing a
-  1280-wide pattern). The earlier stages' files (the FemtoRV and VexRiscv
-  cores, the boot RAM before the user flash, the old UART) are in the
-  history.
+- **Block RAM: no read and write of the same address.** UG285 forbids it,
+  but SpinalHDL's memories assume read-first and VexiiRiscv relies on it
+  (a halt doesn't stop a RAM read, so every instruction cache miss reads
+  the word its refill is writing). On the GW2AR-18 that damaged bits,
+  depending on the layout: traps, wrong `fsqrt` results, instruction words
+  a bit off, none of it in simulation. `tools/vexii_safe_ram.py` puts each
+  block RAM write through a one-entry pending register (a read of that
+  address takes the register), so the ports never meet and the logic sees
+  the same thing cycle for cycle. Rerun it after regenerating the CPU, and
+  check new block RAMs with `ram_probe`.
+- **The span engine's SDRAM request** reached the controller in the same
+  clock as its address, unsynchronized; some layouts then wrote to the
+  wrong line at 54 MHz and passed at half clock. One flop fixed it.
+- **Word writes:** the data L1 writes whole words (`--lsu-l1-word-writes`,
+  an option of the fork, made for the GW1NR-9's faulty byte enables). On
+  this chip a younger access in the same cycle took the other bytes from a
+  read-during-write collision on the RAM, which isn't the old data here;
+  the fork's bypass now carries the whole merged word. (Without word writes
+  it is stable too, at 6 more BSRAMs.)
+- **VexiiRiscv** is resynced to upstream: the older base crashed in a live
+  game within minutes (traps at impossible places next to FP
+  instructions), passing every simulation. `rtl/VexiiRiscv.options` has
+  the generator command and what was tried and not used
+  (`--fpu-ignore-subnormal`, performance counters).
+- **Intermittent faults:** a clean run proves little. Compare binaries
+  with `cmp` before trusting an A/B, count several runs, use Quake's
+  frame-hash timedemo rather than "it ran", and suspect software too:
+  timing changes alter which frames get drawn, and a rare geometry bug in
+  Quake looked like a video hang.
+- **Gowin synthesis quirks:** no forward references to signals or
+  `localparam`s; no expressions on primitive ports; functions may only use
+  their arguments; an array with byte enables gets one BSRAM per lane.
 
 ## Changes to the third-party parts
 
-- **VexiiRiscv:** generated with m9b's options, five of them added in the
-  fork (`--lsu-l1-wishbone-unbuffered`, `--with-rvZicboz`,
-  `--btb-target-width`, `--lsu-l1-word-writes`, and the unused
-  `--blackbox-byte-enables`); the generator command and the reasons are
-  under Notes.
-- **HDMI core** (`rtl/hdmi/`): 720 × 480 at 59.94 Hz on a 27 MHz pixel
-  clock (the video timing, the AVI InfoFrame's video code 2 and 4:3
-  aspect, the audio clock regeneration's CTS of 27000 for 48 kHz); the
-  serializer is Gowin's OSER10 (10:1, DDR), its pixel clock phase-aligned
-  with the bit clock through a CLKDIV (Clocks); the TMDS channel encoder is
-  split into three pipeline stages.
-- **USB host** (`rtl/usb_hid_host.v`, marked `m9b`): the watchdog fixes,
-  raw report bytes, a smaller core and one engine for both ports, listed
-  under USB host.
-- **FatFs:** only its configuration, `firmware/fatfs/ffconf.h` (marked
-  `m9b`, see SD card).
+- **VexiiRiscv:** generated with our options, some added in the fork
+  (`--lsu-l1-wishbone-unbuffered`, `--with-rvZicboz`, `--btb-target-width`,
+  `--lsu-l1-word-writes` with its bypass fix), then passed through
+  `tools/vexii_safe_ram.py` (Notes).
+- **HDMI core** (`rtl/hdmi/`): the serializer is Gowin's OSER10 with its
+  pixel clock phase-aligned through a CLKDIV, and the TMDS channel encoder
+  split into pipeline stages; 1280×720 at 60 Hz.
+- **USB host** (`rtl/usb_hid_host.v`, marked `m9b`): see USB host.
+- **FatFs:** only its configuration, `firmware/fatfs/ffconf.h`.
 - **picolibc's linker script** (`runtime/m9b.ld`): one memory region, the
-  8 MB of PSRAM from `0x800000` (Building).
+  8 MB of SDRAM from `0x800000`.
 
 ## License
 
