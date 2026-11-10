@@ -34,7 +34,9 @@
 //                   line of text
 //     0xFFF3 LIST   path -> 'K', one line per entry ("f|d SIZE DATE TIME
 //                   NAME", DATE and TIME as FAT's 16-bit fields), then ".\n"
-//     0xFFF4 COMMIT count (2): writes the window's first count blocks
+//     0xFFF4 COMMIT count (2), last (2, optional): writes the window's first
+//                   count blocks, of the last only its first last bytes
+//                   (sdput.py sends every block as a full frame, padded)
 //     0xFFF5 SUM    path -> 'K', the file's checksum (8 hex digits), '\n'
 //     0xFFF6 TIME   date (2), time (2), path: sets the file's time (FAT's
 //                   fields; sdput.py sync compares them with the PC's)
@@ -239,7 +241,7 @@ static void close_and_check(void) {
     if (file_sum(open_path, &sum) == 0) { put('K'); hex(sum, 8); put('\n'); }
 }
 
-static void commit(uint32_t count) {
+static void commit(uint32_t count, uint32_t last) {
     if (!file_open) { raw_puts("Eno file\n"); return; }
     if (count > WINDOW) { raw_puts("Ecount\n"); return; }
     uint32_t bytes = 0;
@@ -247,6 +249,10 @@ static void commit(uint32_t count) {
         if (!window_have[i]) { raw_puts("Emissing block "); dec(next_block + i); put('\n'); return; }
         if (i + 1u < count && window_len[i] != BLOCK_MAX) { raw_puts("Eshort block\n"); return; }
         bytes += window_len[i];
+    }
+    if (last && count) {   // the last block's padding isn't the file's
+        if (last > window_len[count - 1u]) { raw_puts("Elast\n"); return; }
+        bytes -= window_len[count - 1u] - last;
     }
     UINT done;
     FRESULT r = f_write(&file, window, bytes, &done);
@@ -313,7 +319,8 @@ int main(void) {
         } else if (b == 0xFFF3) {
             list_dir((char *)frame_buf);
         } else if (b == 0xFFF4) {                           // COMMIT
-            commit(len >= 2 ? (uint32_t)frame_buf[0] | (uint32_t)frame_buf[1] << 8 : 0u);
+            commit(len >= 2 ? (uint32_t)frame_buf[0] | (uint32_t)frame_buf[1] << 8 : 0u,
+                   len >= 4 ? (uint32_t)frame_buf[2] | (uint32_t)frame_buf[3] << 8 : 0u);
         } else if (b == 0xFFF5) {                           // SUM
             uint32_t sum;
             if (file_sum((char *)frame_buf, &sum) == 0) { put('K'); hex(sum, 8); put('\n'); }

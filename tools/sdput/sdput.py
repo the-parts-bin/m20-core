@@ -138,7 +138,7 @@ def send_frames(fd, data, pending):
     silence: they go again."""
     pending = set(pending)
     for attempt in range(20):
-        os.write(fd, b"".join(frame(b, data[b * BLOCK:(b + 1) * BLOCK]) for b in sorted(pending)))
+        os.write(fd, b"".join(frame(b, data[b * BLOCK:(b + 1) * BLOCK].ljust(BLOCK, b"\0")) for b in sorted(pending)))
         termios.tcdrain(fd)
         buf = b""
         end = time.time() + 0.5
@@ -164,12 +164,21 @@ def send_frames(fd, data, pending):
 
 
 def send_window(fd, data, first, count):
-    """Blocks first .. first + count - 1, then COMMIT, which writes them. A
+    """Blocks first .. first + count - 1, then COMMIT, which writes them. Every
+    block goes as a full 2 KB frame, the file's last one padded with zeros,
+    and COMMIT says how much of the window's last block is the file's. A
     block the board lost again after acknowledging it (a later bad frame
     landed in its slot) is reported missing: sent again."""
-    send_frames(fd, data, range(first, first + count))
+    # A last window of 5 to 63 blocks goes as a full one, the blocks past the
+    # file's end as zeros (COMMIT writes only count): windows like that
+    # stopped the BL616 bridge for good, at their last frame, six times of
+    # seven, on both boards (15 and 23 blocks), while full windows (the 18 MB
+    # pak) and windows of 1 to 4 blocks never did.
+    sent = WINDOW if 4 < count < WINDOW else count
+    send_frames(fd, data, range(first, first + sent))
     for attempt in range(10):
-        c, rest = command(fd, COMMIT, struct.pack("<H", count), timeout=30.0)
+        last = min(BLOCK, len(data) - (first + count - 1) * BLOCK)
+        c, rest = command(fd, COMMIT, struct.pack("<HH", count, last), timeout=30.0)
         if c == "K":
             return
         line = reply_line(fd, rest, 2)
