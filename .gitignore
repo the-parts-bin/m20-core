@@ -30,6 +30,7 @@ sim/fw*/firmware.elf
 sim/fw*/firmware.img
 sim/fw*/fw_image.hex
 tools/mkdisk/build/
+tools/sdimg/build/
 
 # Vendor documents (Gowin's datasheets): kept locally, not redistributed
 docs/*.pdf
