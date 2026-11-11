@@ -1,11 +1,15 @@
 // m20 boot ROM (4 KB of block RAM at 0x000000, rtl/bootrom.v): finds the
-// SDRAM's working clock phase, then copies the firmware from the SPI flash
+// SDRAM's read capture delay, then copies the firmware from the SPI flash
 // into SDRAM and jumps to it.
 //
-// 1. The SDRAM check. The SDRAM's clock is the controller's, so all there is
-//    to find is the read latency in whole cycles: at each, a 7 KB pattern is
-//    written, flushed from the data cache, and read back, and the first
-//    that works is kept. The map goes out on the UART:
+// 1. The SDRAM check. The SDRAM's clock is the controller's, and its CAS
+//    latency is fixed (2, the mode register), but the round trip (the
+//    clock out to the SDRAM, its access time, the data back in) is close
+//    to a cycle and isn't timed, so which of the controller's edges holds
+//    the data is found here: at each of the four capture delays
+//    (SDRAM_CFG), a 7 KB pattern is written, flushed from the data cache,
+//    and read back, and the first that works is kept. The map goes out on
+//    the UART (still worded as a "latency"):
 //      sdram: read latency .#..   (# pass, a < 16 words wrong, b < 256)
 // 2. The firmware: the image's header at M20_FW_FLASH in the SPI flash
 //    (m20_image.h) says how much to copy, where, and where to start; the

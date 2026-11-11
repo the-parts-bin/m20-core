@@ -17,9 +17,10 @@
 //   [31:29] reserved
 // At the start of line L's front porch (cx == FETCH_X) the entry for line
 // L + 2 is read and its data DMA'd from PSRAM into line buffer (L + 2) & 1
-// in hr_ram (7 blocks each: 6 for a 16 bpp line, plus one when the
-// scroll offset makes it straddle a block). A line is 720 x 16 bpp or 720
-// x 8 bpp (palette index per byte).
+// in hr_ram (7 blocks each: up to 6 of pixels, 768 at 16 bpp or 1536 at
+// 8 bpp, plus one when the scroll offset makes it straddle a block; 2x
+// lines double them into the 1280 columns). (The m9b's lines were 720
+// pixels, 16 or 8 bpp.)
 //
 // Audio: 48 kHz stereo 16-bit, one 32-bit word per sample (left in bits
 // 15:0). Two 1 KB halves in hr_ram (256 samples, 5.3 ms each) play
@@ -70,7 +71,7 @@ module video_engine #(
   output reg  [10:0] hr_raddr,
   input  wire [31:0] hr_rdata,
 
-  // PSRAM controller DMA port (see hyperram.sv).
+  // Memory controller DMA port (see sdram_ctrl.v).
   output reg         dma_start,
   output reg  [15:0] dma_psram_block,
   output reg  [4:0]  dma_hr_block,

@@ -1,7 +1,8 @@
 // SPI master, mode 0 (clock idles low, data sampled on the rising edge),
 // MSB first, 8 bits per start, or 32 (wide) with MOSI high. SCLK = clk /
-// (2 * (div + 1)): 18 MHz at div 0 on the 36 MHz CPU clock, and div 44
-// (the reset value) gives the SD card's 400 kHz for its initialization.
+// (2 * (div + 1)): 27 MHz at div 0 on the m20's 54 MHz CPU clock, and
+// div 67 (soc.v's reset value) gives the SD card's 400 kHz for its
+// initialization. (The m9b: 18 MHz at div 0 on its 36 MHz CPU clock.)
 //
 // Timing, in clk cycles of the divided half-period: the first bit is on
 // MOSI from start; at each rising SCLK edge MISO is sampled (it was set

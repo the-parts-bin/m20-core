@@ -48,7 +48,7 @@ module sdram_ctrl #(
                                    // (after a clock phase change)
   output reg         init_done,
 
-  // DMA requests (see hyperram.sv): dma_count 256-byte blocks from
+  // DMA requests (as the m9b's hyperram.sv took them): dma_count 256-byte blocks from
   // dma_psram_block (byte address >> 8) on into hr_ram blocks
   // dma_hr_block on.
   input  wire        dma_start,

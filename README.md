@@ -47,7 +47,7 @@ uses, or was built from:
 
 | Part | Upstream | Version | Here |
 |---|---|---|---|
-| CPU | [SpinalHDL/VexiiRiscv](https://github.com/SpinalHDL/VexiiRiscv) (Charles Papon) | upstream `9f70315` plus our options, from the fork [the-parts-bin/m9b-VexiiRiscv](https://github.com/the-parts-bin/m9b-VexiiRiscv), branch `research` at `a8a482b` | `rtl/VexiiRiscv.v`, generated (`rtl/VexiiRiscv.options`, Notes) |
+| CPU | [SpinalHDL/VexiiRiscv](https://github.com/SpinalHDL/VexiiRiscv) (Charles Papon) | upstream `9f70315` plus our options, from the fork [the-parts-bin/m9b-VexiiRiscv](https://github.com/the-parts-bin/m9b-VexiiRiscv), branch `m20` at `e27c528` | `rtl/VexiiRiscv.v`, generated (`rtl/VexiiRiscv.options`, Notes) |
 | HDMI encoder | [hdl-util/hdmi](https://github.com/hdl-util/hdmi) (Sameer Puri) | | `rtl/hdmi/` |
 | USB host | [nand2mario/usb_hid_host](https://github.com/nand2mario/usb_hid_host) (based on hi631's work) | `678b013` | `rtl/usb_hid_host*` |
 | FAT filesystem | [FatFs](https://elm-chan.org/fsw/ff/) (ChaN) | R0.16 | `firmware/fatfs/` |
@@ -183,7 +183,7 @@ any access at or above 16 MB traps). Software takes the map from
 | `0x460000`–`0x460014` | USB port 0: STATUS, KEYS, KEYS2, MOUSE, DEBUG, MOUSE_POS (USB host) |
 | `0x460020`–`0x460034` | USB port 1, the same |
 | `0x470000`–`0x470010` | PERF: L1 bus counters (only in builds with `PERF_COUNTERS`) |
-| `0x480000` | SDRAM_CFG: bits 5:4 extra read capture delay (the read latency the boot ROM picks); write bit 8 re-runs the SDRAM's init sequence; read bit 16 init done |
+| `0x480000` | SDRAM_CFG: bits 5:4 extra read capture delay (reset 1; the boot ROM checks which works); write bit 8 re-runs the SDRAM's init sequence; read bit 16 init done |
 | `0x490000`–`0x49003C` | SPAN_CMD: a write to `0x490000 + 4r` pushes register r's value into the span engine's FIFO (r = 0: a span); it waits while the FIFO is full |
 | `0x490040`–`0x49004C` | SPAN_FB_BASE, SPAN_FB_STRIDE, SPAN_ZB_BASE, SPAN_ZB_STRIDE (SDRAM byte offsets; strides in pixels) |
 | `0x490050` | SPAN_STATUS: bit 31 busy (queued, drawing or not yet written), bits 9:0 FIFO entries used |
@@ -273,11 +273,18 @@ With AUDIO_CTRL off the engine sends silence.
 
 ## Boot
 
-1. **The boot ROM** (`bootrom/`, 1.8 KB of 4 KB) writes a 7 KB pattern at
-   each of the four read latencies, flushes it from the data cache and
-   reads it back, and keeps the first that works (SDRAM_CFG), printing the
-   map on the UART (`sdram: read latency .#..`). Its stack sits in cache
-   sets the pattern never touches, so it works while the latency is wrong.
+1. **The boot ROM** (`bootrom/`, 1.8 KB of 4 KB) finds the SDRAM's read
+   capture delay: at each of the four (SDRAM_CFG), it writes a 7 KB
+   pattern, flushes it from the data cache, reads it back, and keeps the
+   first that works, printing the map on the UART (`sdram: read latency
+   .#..`; on both boards the second, 1, which is also the reset value).
+   Its stack sits in cache sets the pattern never touches, so it works
+   while the delay is wrong. Why a scan, when the CAS latency is set in
+   the mode register (2): the data's round trip, from the FPGA's clock
+   pin to the SDRAM (access time up to 6 ns at CL 2) and back to the input
+   flop, is close to a 9.26 ns cycle and isn't timed (the SDRAM is inside
+   the package), so which edge catches it isn't known in advance (SDRAM
+   controller).
 2. It reads the firmware image's header at `0x100000` in the SPI flash
    (`firmware/m20_image.h`: magic, size, load address, entry, checksum),
    copies the code into SDRAM (`0xF00000`), checks the sum, writes it back

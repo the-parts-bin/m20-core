@@ -1,11 +1,12 @@
 // VexiiRiscv SoC for the Tang Nano 20K (m20): clocks, resets and the
 // video/audio side here; CPU, memories and the SDRAM path in soc.v.
 //
-// 720x480 59.94 Hz: pll_hdmi makes the 135 MHz TMDS bit clock from the
-// 27 MHz oscillator, and a CLKDIV /5 of it the 27 MHz pixel clock. pll_main
-// makes system_clk (108 MHz: the SDRAM controller, and the CPU at half of
-// it) and the SDRAM's clock (the same, phase-shifted); the USB core's
-// 12 MHz is system_clk / 9.
+// 1280x720 60 Hz: pll_hdmi makes the 371.25 MHz TMDS bit clock from the
+// MS5351's 74.25 MHz (hdmi_ref, pin 10; set once per board, see README),
+// and a CLKDIV /5 of it the 74.25 MHz pixel clock. pll_main makes
+// system_clk from the 27 MHz oscillator (108 MHz: the SDRAM controller and
+// the SDRAM's clock pin, the same net, no phase shift; the CPU at half of
+// it); the USB core's 12 MHz is system_clk / 9.
 
 `include "soc.v"
 

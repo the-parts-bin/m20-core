@@ -1,11 +1,11 @@
-// Maps the 8 MB of interleaved HyperRAM into the CPU's address space for
-// the CPU's L1 caches. It only handles what the caches issue: whole 64-byte
+// Maps the 8 MB of SDRAM (the m9b's interleaved HyperRAM, hence the name)
+// into the CPU's address space for the CPU's L1 caches. It only handles what the caches issue: whole 64-byte
 // line bursts of 8 64-bit beats (CTI = incrementing, last beat CTI = 3'b111),
 // reads for refills (fetch and data L1) and writes for write-backs (data
 // L1, all byte lanes enabled).
 //
 // Each line goes through a line buffer in LUT RAM with one side in each
-// clock domain, and one request to the PSRAM controller (hyperram.sv):
+// clock domain, and one request to the memory controller (sdram_ctrl.v):
 //   - refill: the first beat of a read burst sends a line request and the
 //     bridge holds off ACK until the controller has filled rbuf, then
 //     answers all 8 beats back to back from rbuf;
@@ -40,7 +40,7 @@ module psram_bridge #(
   output wire        rd_ack,   // the read beats among ack: from registers only
   output wire [63:0] dat_r,
 
-  // PSRAM controller side (see hyperram.sv's line request ports).
+  // Memory controller side (see sdram_ctrl.v's line request ports).
   input  wire        system_clk,
   output reg         line_req_toggle,
   output reg         line_write,

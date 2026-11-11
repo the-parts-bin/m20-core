@@ -22,8 +22,9 @@
 //                                 write: send a byte
 //       0x410004                : UART_STATUS bit 0 tx busy, bit 1 rx valid,
 //                                 bit 2 rx overrun (write 1 to clear)
-//       0x410008                : UART_DIV    bit period in 27 MHz cycles
-//                                 (234: 115200 baud, 18: 1.5 M, 9: 3 M)
+//       0x410008                : UART_DIV    bit period in cpu_clk cycles
+//                                 (54 MHz: 469 = 115200 baud, the reset
+//                                 value; 36: 1.5 M, 18: 3 M)
 //       0x420000   - 0x4217FF   : video RAM (word writes only; see vram.v)
 //       0x430000                : VIDEO_CTRL  bit 0: video enable
 //       0x430004                : IRQ_PENDING bit 0: vertical blank,
@@ -46,7 +47,8 @@
 //                                 pins (else they float); bit 8: busy (read).
 //                                 SCLK/MOSI go to the SD card unless the
 //                                 flash is selected.
-//       0x450008                : SPI_DIV     SCLK = 27 MHz / (2 (div + 1))
+//       0x450008                : SPI_DIV     SCLK = 54 MHz / (2 (div + 1));
+//                                 reset 67, 397 kHz
 //       0x45000C                : SPI_STREAM  read: waits for the transfer,
 //                                 returns its last 32 bits (first byte in
 //                                 7:0) and starts a 32-bit transfer of
@@ -68,22 +70,21 @@
 //                                 span); it waits while the FIFO is full
 //       0x490040   - 0x49004C   : SPAN_FB_BASE, SPAN_FB_STRIDE,
 //                                 SPAN_ZB_BASE, SPAN_ZB_STRIDE (pixels)
-//       0x490060, 0x490064      : SPAN_CMAP_ADDR, SPAN_CMAP_DATA (the
-//                                 colormap for lit spans: a byte a write,
-//                                 the address counting up)
+//       0x490060, 0x490064      : SPAN_PAL_INDEX, SPAN_PAL_DATA (the
+//                                 engine's palette, 256 x RGB888: an
+//                                 entry a write, the index counting up)
 //       0x490050                : SPAN_STATUS bit 31 busy, bits 9:0 FIFO
 //                                 entries used
 //       0x490054   - 0x49005C   : SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES
 //                                 (counters: pixels drawn, texel cache
 //                                 misses, cpu_clk cycles busy)
-//       0x480000                : SDRAM_CFG   bits 3:0 SDRAM clock phase
-//                                 (22.5 degree steps, reset 8 = 180),
-//                                 bits 5:4 extra read capture delay;
+//       0x480000                : SDRAM_CFG   bits 5:4 extra read capture
+//                                 delay (reset 1; the boot ROM checks);
 //                                 write bit 8: re-run the SDRAM's init
 //                                 sequence; read bit 16: init done
 //
 // Clocks: the CPU and its buses on cpu_clk (54 MHz, system_clk / 2), the
-// video engine on pixel_clk (27 MHz, from another PLL: synchronizers in
+// video engine on pixel_clk (74.25 MHz, from another PLL: synchronizers in
 // between), the SDRAM controller on system_clk (108 MHz).
 
 // `define PERF_COUNTERS   // L1 bus counters at 0x470000 (measurement builds)
@@ -167,7 +168,6 @@ module soc #(
   inout  wire        usb2_dm,
   inout  wire        usb2_dp,
 
-  // SDRAM clock phase for pll_main (SDRAM_CFG bits 3:0)
   output wire        sdram_ready,   // the SDRAM's init sequence is done (an LED)
 
   // Embedded SDRAM (its clock pin is driven in top.v, from pll_main)
@@ -442,7 +442,7 @@ module soc #(
   reg  [1:0]  spi_cs;
   reg         spi_flash_oe;
   reg  [7:0]  spi_div;
-  reg         spi_fast;   // SD High Speed: SCLK = cpu_clk (36 MHz), see below
+  reg         spi_fast;   // SD High Speed: SCLK = cpu_clk (the m9b's 36 MHz; off here, SD_FAST)
   reg         spi_fast_inv;          // fast SCLK high in the first half instead
   reg  [1:0]  spi_fast_sample;       // see spi.v
   wire [31:0] spi_rx;
