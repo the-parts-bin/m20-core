@@ -40,6 +40,24 @@
 //   E  each channel times the brightness (DSP); saturated and packed into
 //      RGB565, the pixel goes into the write buffers
 //
+// The depth test (direct register 6, bit 0; bit 1 skips texel 0): each
+// pixel is drawn, and its depth written, only if its depth (the top half of
+// 1/z: bigger is nearer) is at least the z buffer's there (and, with bit 1,
+// its texel isn't 0). The z buffer then goes through a cache of 32 lines of
+// 64 bytes (direct-mapped; 4 dual-port block RAMs, one per 16-bit lane)
+// instead of the z write buffers: port A (sys_clk) takes a line's refill,
+// gives a dirty line's write-back and takes the pixels' depths, never two at
+// once and never reading what it writes; port B (cpu_clk) reads the depth at
+// stage T, except in the lane being written (where the compare forwards the
+// value). The compare at D takes the depth of the youngest older pixel that
+// writes the same place (C, E, or the two that wrote while it was read),
+// else the cache's. A miss at T holds T (the stages after it go on with a
+// bubble); a line is replaced once those stages hold no pixel (no older
+// pixel can still write the old line), its dirty victim written back first.
+// Dirty lines are written back when there's nothing else to do (busy until
+// then); writing the z base empties the cache (the CPU clears the buffer
+// before each frame). Without the test the z write buffers work as before.
+//
 // Addresses are SDRAM byte offsets (the CPU's address - 0x800000).
 `include "span_core.v"
 
@@ -53,7 +71,8 @@ module span_engine (
   output wire        cmd_full,
   input  wire        reg_we,        // the direct registers
   input  wire [2:0]  reg_sel,       // 0 fb base, 1 fb stride, 2 zb base, 3 zb stride (pixels),
-                                    // 4 palette index, 5 a palette colour (RGB888)
+                                    // 4 palette index, 5 a palette colour (RGB888),
+                                    // 6 the depth test (bit 0) and texel 0 skipped (bit 1)
   input  wire [31:0] reg_data,
   output wire        busy,          // anything queued, in flight or unwritten
   output wire [9:0]  fifo_used,
@@ -69,7 +88,7 @@ module span_engine (
   output reg         eng_write,
   output reg  [16:0] eng_addr,
   input  wire        eng_ack_toggle,
-  output reg  [63:0] eng_rdata,
+  output wire [63:0] eng_rdata,
   output reg  [7:0]  eng_rmask,
   input  wire        vr_write,      // a read's data (while x_eng)
   input  wire        x_eng,
@@ -97,7 +116,10 @@ module span_engine (
   reg [7:0]  pal_wa;
   reg [23:0] pal [0:255];        // the palette, RGB888: block RAM
   wire pal_we = reg_we && reg_sel == 3'd5;
+  reg        ztest = 1'b0, zskip0 = 1'b0;
+  reg        zinv;               // the z base written: empty the z cache
   always @(posedge cpu_clk) begin
+    zinv <= reg_we && reg_sel == 3'd2;
     if (reg_we) case (reg_sel)
       3'd0: fb_base <= reg_data[22:0];
       3'd1: fb_stride <= reg_data[9:0];
@@ -105,6 +127,7 @@ module span_engine (
       3'd3: zb_stride <= reg_data[9:0];
       3'd4: pal_wa <= reg_data[7:0];
       3'd5: begin pal[pal_wa] <= reg_data[23:0]; pal_wa <= pal_wa + 8'd1; end
+      3'd6: begin ztest <= reg_data[0]; zskip0 <= reg_data[1]; end
       default: ;
     endcase
   end
@@ -275,19 +298,28 @@ module span_engine (
   reg         t_lit;
   wire [4:0]  t_idx = t_addr[10:6];
   wire        t_hit = tag_ok[t_idx] && tag[t_idx] == t_addr[22:11];
+  // The z cache's tags (LUT RAM), valid and dirty lines; its hit at T
+  reg  [11:0] ztag [0:31];
+  reg  [31:0] zvalid, zdirty;
+  wire [4:0]  t_zidx = t_zb[10:6];
+  wire        z_hit = zvalid[t_zidx] && ztag[t_zidx] == t_zb[22:11];
   // Stage D
   reg  [2:0]  d_byte;
   reg  [15:0] d_z;
+  reg         dfe_v, dfz_v;   // older pixels' depths written after D's was read
+  reg  [15:0] dfe_z, dfz_z;
   reg  [22:0] d_fb, d_zb;
   reg  [8:0]  d_scale;
   reg         d_lit;
   wire [7:0]  d_texel = tdata_q >> {d_byte, 3'b000};
   // Stage C
+  reg         c_keep;       // the pixel is drawn (the depth test, texel 0)
   reg  [15:0] c_z;
   reg  [22:0] c_fb, c_zb;
   reg  [8:0]  c_scale;      // the brightness to use
   reg  [23:0] pal_q;
   // Stage E
+  reg         e_keep;
   reg  [15:0] e_z;
   reg  [22:0] e_fb, e_zb;
   reg  [16:0] e_r, e_g, e_b;  // channel x brightness
@@ -299,10 +331,33 @@ module span_engine (
   endfunction
   wire [15:0] e_pix = {sat5(e_r), sat6(e_g), sat5(e_b)};
 
+  reg         m_zfill, m_zwb; // the SDRAM request is a z line's refill or write-back
+  reg  [4:0]  zm_idx;         // its line
   wire wc_ok;                                 // E's pixel can go into the write buffers
-  wire stall = (t_valid && !t_hit) || (e_valid && !wc_ok);
-  assign cp_ready = !stall;
-  assign next_taken = !stall && cp_valid && take_next;
+  // stall: all held (the write buffers can't take E's pixel); hold_t: T
+  // held (a texel or z miss), the stages after it go on with a bubble
+  // (and E's depth can't be written while port A reads a dirty line out)
+  wire stall = e_valid && (!wc_ok || (ztest && e_keep && m_zwb));
+  wire hold_t = t_valid && (!t_hit || (ztest && !z_hit));
+  assign cp_ready = !stall && !hold_t;
+  assign next_taken = !stall && !hold_t && cp_valid && take_next;
+
+  // The pixel depth being written (port A, the cycle after E): E's when it
+  // was kept
+  reg         zw_v;
+  reg  [22:0] zw_addr;
+  reg  [15:0] zw_z;
+  // The z cache's data: 4 lanes of 256 x 16 (block RAM), {line, beat}
+  wire [7:0]  zb_raddr = t_zb[10:3];
+  wire        t_move = !stall && !hold_t && t_valid;    // T's pixel goes to D
+  wire [63:0] zq_b;           // port B: T's depths (all 4 lanes)
+  wire [63:0] zq_a;           // port A: a write-back's beat
+  // The depth D compares with: the youngest older writer, else the cache
+  wire [15:0] d_zram = zq_b >> {d_zb[2:1], 4'd0};
+  wire [15:0] d_zold = (c_valid && c_keep && c_zb == d_zb) ? c_z :
+                       (e_valid && e_keep && e_zb == d_zb) ? e_z :
+                       dfe_v ? dfe_z : dfz_v ? dfz_z : d_zram;
+  wire        d_keep = (!ztest || d_z >= d_zold) && !(zskip0 && d_texel == 8'd0);
 
   always @(posedge cpu_clk) begin
     // (All held in a stall: each belongs to the pixel in its stage, and the
@@ -325,23 +380,31 @@ module span_engine (
       take_next <= 1'b1;
     end else if (!stall) begin
       e_valid <= c_valid;
+      e_keep <= c_keep;
       e_z <= c_z;
       e_fb <= c_fb;
       e_zb <= c_zb;
       c_valid <= d_valid;
+      c_keep <= d_keep;
       c_z <= d_z;
       c_fb <= d_fb;
       c_zb <= d_zb;
       c_scale <= d_lit && d_texel < 8'd224 ? d_scale : 9'd128;
-      d_valid <= t_valid;
+      d_valid <= t_move;
       d_byte <= t_addr[2:0];
       d_z <= t_z;
       d_fb <= t_fb;
       d_zb <= t_zb;
       d_scale <= t_scale;
       d_lit <= t_lit;
-      t_valid <= cp_valid;
-      if (cp_valid) begin
+      // (E's depth is written after this read; zw's is being written now:
+      // that lane wasn't read)
+      dfe_v <= ztest && e_valid && e_keep && e_zb == t_zb;
+      dfe_z <= e_z;
+      dfz_v <= ztest && zw_v && zw_addr == t_zb;
+      dfz_z <= zw_z;
+      if (!hold_t) t_valid <= cp_valid;
+      if (cp_valid && !hold_t) begin
         t_addr <= tex_base + {cp_tex[22:0]};
         t_z <= cp_z;
         t_scale <= cp_scale;
@@ -352,6 +415,14 @@ module span_engine (
         cur_zb <= (take_next ? next_zb : cur_zb) + 23'd2;
         take_next <= cp_last;
       end
+    end
+  end
+
+  always @(posedge cpu_clk) begin
+    zw_v <= ztest && e_go && e_keep;
+    if (e_go) begin
+      zw_addr <= e_zb;
+      zw_z <= e_z;
     end
   end
 
@@ -382,10 +453,15 @@ module span_engine (
   wire zb_free = wst[zbi] == W_FREE;
   wire fb_swap = wst[fbi] == W_ACTIVE && !fb_here && wst[{1'b0, ~fb_cur}] == W_FREE;
   wire zb_swap = wst[zbi] == W_ACTIVE && !zb_here && wst[{1'b1, ~zb_cur}] == W_FREE;
-  assign wc_ok = (fb_here || fb_free || fb_swap) && (zb_here || zb_free || zb_swap);
+  // (with the depth test the z buffer goes through the z cache, and a
+  // pixel not drawn needs no write buffer)
+  assign wc_ok = (!e_keep || fb_here || fb_free || fb_swap) &&
+                 (ztest || zb_here || zb_free || zb_swap);
   wire [1:0]  fb_to = fb_swap ? {1'b0, ~fb_cur} : fbi;   // where E's pixel goes
   wire [1:0]  zb_to = zb_swap ? {1'b1, ~zb_cur} : zbi;
   wire        e_go = e_valid && !stall;
+  wire        e_fbw = e_go && e_keep;    // its pixel into the frame's buffers
+  wire        e_zbw = e_go && !ztest;    // its depth into the z write buffers
 
   // Byte writes into the buffers: the frame buffer pixel, the z value
   wire [63:0] fb_q, zb_q;   // the beat being written back, both kinds
@@ -394,14 +470,38 @@ module span_engine (
     for (gl = 0; gl < 4; gl = gl + 1) begin : fb_lane
       reg [15:0] mem [0:15];
       always @(posedge cpu_clk)
-        if (e_go && e_fb[2:1] == gl) mem[{fb_to[0], e_fb[5:3]}] <= e_pix;
+        if (e_fbw && e_fb[2:1] == gl) mem[{fb_to[0], e_fb[5:3]}] <= e_pix;
       assign fb_q[gl*16 +: 16] = mem[{m_buf[0], vr_addr[2:0]}];
     end
     for (gl = 0; gl < 4; gl = gl + 1) begin : zb_lane
       reg [15:0] mem [0:15];
       always @(posedge cpu_clk)
-        if (e_go && e_zb[2:1] == gl) mem[{zb_to[0], e_zb[5:3]}] <= e_z;
+        if (e_zbw && e_zb[2:1] == gl) mem[{zb_to[0], e_zb[5:3]}] <= e_z;
       assign zb_q[gl*16 +: 16] = mem[{m_buf[0], vr_addr[2:0]}];
+    end
+  endgenerate
+
+  // The z cache's lanes. Port A (sys_clk): the refill's beats, else a
+  // write-back's reads, else the pixel depth being written (zw: twice, in
+  // the cpu_clk cycle; the same value); it doesn't read what it writes.
+  // Port B (cpu_clk): the depths at T as T's pixel moves on, not in the
+  // lane port A is writing (then D forwards zw's depth: dfz).
+  wire [7:0]  za_addr = (m_zfill || m_zwb) ? {zm_idx, vr_addr[2:0]} : zw_addr[10:3];
+  generate
+    for (gl = 0; gl < 4; gl = gl + 1) begin : z_lane
+      reg [15:0] zmem [0:255];
+      reg [15:0] qa, qb;
+      wire we_a = m_zfill ? (vr_write && x_eng) : (zw_v && !m_zwb && zw_addr[2:1] == gl);
+      wire [15:0] wd_a = m_zfill ? vr_write_data[gl*16 +: 16] : zw_z;
+      always @(posedge sys_clk) begin
+        if (we_a) zmem[za_addr] <= wd_a;
+        else qa <= zmem[za_addr];
+      end
+      wire ce_b = t_move && ztest && !(zw_v && zw_addr[10:3] == zb_raddr && zw_addr[2:1] == gl);
+      always @(posedge cpu_clk)
+        if (ce_b) qb <= zmem[zb_raddr];
+      assign zq_a[gl*16 +: 16] = qa;
+      assign zq_b[gl*16 +: 16] = qb;
     end
   endgenerate
 
@@ -428,6 +528,16 @@ module span_engine (
     for (i = 3; i >= 0; i = i - 1)
       if (wst[i] == W_QUEUED || (idle_work && wst[i] == W_ACTIVE)) wb_pick = {1'b1, i[1:0]};
   end
+  // T's z line, once no stage after it holds a pixel (none can still write
+  // the line it replaces); and, with nothing else to do, a dirty line
+  wire       z_need = t_valid && ztest && !z_hit && !d_valid && !c_valid && !e_valid && !zw_v;
+  reg  [5:0] zd_pick;   // {found, index}
+  always @(*) begin
+    zd_pick = 6'd0;
+    for (i = 31; i >= 0; i = i - 1)
+      if (zdirty[i]) zd_pick = {1'b1, i[4:0]};
+  end
+  reg  [11:0] zm_tag;   // the refill's tag
 
   always @(posedge cpu_clk) begin
     if (cpu_rst) begin
@@ -438,19 +548,29 @@ module span_engine (
       m_lm <= 1'b0;
       lm_left <= 3'd0;
       tag_ok <= 32'd0;
+      zvalid <= 32'd0;
+      zdirty <= 32'd0;
+      m_zfill <= 1'b0;
+      m_zwb <= 1'b0;
       for (i = 0; i < 4; i = i + 1) wst[i] <= W_FREE;
       fb_cur <= 1'b0;
       zb_cur <= 1'b0;
     end else begin
       if (tex_new) tag_ok <= 32'd0;
+      if (zinv) begin
+        zvalid <= 32'd0;
+        zdirty <= 32'd0;
+      end
+      if (zw_v) zdirty[zw_addr[10:6]] <= 1'b1;
       if (lm_start) begin
         lm_left <= (({5'd0, lw} * {5'd0, lh}) + 10'd63) >> 6;   // (<= 6 lines)
         lm_line <= lm_base;
         lm_idx <= 3'd0;
       end
 
-      // E's pixel into the buffers (masks, line, state)
-      if (e_go) begin
+      // E's pixel into the buffers (masks, line, state): the frame's when
+      // it's drawn, the z write buffers' without the depth test
+      if (e_fbw) begin
         if (fb_swap) begin
           wst[fbi] <= W_QUEUED;
           fb_cur <= ~fb_cur;
@@ -462,6 +582,8 @@ module span_engine (
         end else begin
           wmask[fb_to] <= wmask[fb_to] | (64'd3 << {e_fb[5:1], 1'b0});
         end
+      end
+      if (e_zbw) begin
         if (zb_swap) begin
           wst[zbi] <= W_QUEUED;
           zb_cur <= ~zb_cur;
@@ -479,7 +601,15 @@ module span_engine (
       if (m_busy && ack_now) begin
         m_ack_seen <= ack_q;
         m_busy <= 1'b0;
-        if (m_lm) begin
+        if (m_zfill) begin
+          m_zfill <= 1'b0;
+          ztag[zm_idx] <= zm_tag;
+          zvalid[zm_idx] <= 1'b1;
+          zdirty[zm_idx] <= 1'b0;
+        end else if (m_zwb) begin
+          m_zwb <= 1'b0;
+          zdirty[zm_idx] <= 1'b0;
+        end else if (m_lm) begin
           m_lm <= 1'b0;
           lm_left <= lm_left - 3'd1;
           lm_line <= lm_line + 17'd1;
@@ -508,6 +638,31 @@ module span_engine (
           eng_write <= 1'b0;
           eng_addr <= t_addr[22:6];
           eng_req_toggle <= ~eng_req_toggle;
+        end else if (z_need) begin
+          // T's z line: its dirty victim written back first
+          m_busy <= 1'b1;
+          m_refill <= 1'b0;
+          zm_idx <= t_zidx;
+          if (zvalid[t_zidx] && zdirty[t_zidx]) begin
+            m_zwb <= 1'b1;
+            eng_write <= 1'b1;
+            eng_addr <= {ztag[t_zidx], t_zidx};
+          end else begin
+            m_zfill <= 1'b1;
+            zm_tag <= t_zb[22:11];
+            eng_write <= 1'b0;
+            eng_addr <= t_zb[22:6];
+          end
+          eng_req_toggle <= ~eng_req_toggle;
+        end else if (idle_work && zd_pick[5] && !zw_v) begin
+          // a dirty line, with nothing else to do
+          m_busy <= 1'b1;
+          m_refill <= 1'b0;
+          m_zwb <= 1'b1;
+          zm_idx <= zd_pick[4:0];
+          eng_write <= 1'b1;
+          eng_addr <= {ztag[zd_pick[4:0]], zd_pick[4:0]};
+          eng_req_toggle <= ~eng_req_toggle;
         end else if (wb_pick[2] && !e_go) begin
           m_busy <= 1'b1;
           m_refill <= 1'b0;
@@ -523,17 +678,21 @@ module span_engine (
 
   // The refill's data into the texel cache, and the write-back's data out
   // (registered, a clock after vr_addr, as sdram_ctrl expects)
+  reg  [63:0] wb_rdata;
   always @(posedge sys_clk) begin
     if (vr_write && x_eng && m_refill) tdata[{refill_line[4:0], vr_addr[2:0]}] <= vr_write_data;
     if (vr_write && x_eng && m_lm) lmram[{lm_idx, vr_addr[2:0]}] <= vr_write_data;
-    eng_rdata <= m_buf[1] ? zb_q : fb_q;
-    eng_rmask <= wmask[m_buf] >> {vr_addr[2:0], 3'b000};
+    wb_rdata <= m_buf[1] ? zb_q : fb_q;
+    eng_rmask <= m_zwb ? 8'hFF : wmask[m_buf] >> {vr_addr[2:0], 3'b000};
   end
+  // (a z line's beat comes from the cache's port A, registered there)
+  assign eng_rdata = m_zwb ? zq_a : wb_rdata;
 
   // -------------------------------------------------------------------
   // Status and counters
   // -------------------------------------------------------------------
-  wire bufs_idle = wst[0] == W_FREE && wst[1] == W_FREE && wst[2] == W_FREE && wst[3] == W_FREE;
+  wire bufs_idle = wst[0] == W_FREE && wst[1] == W_FREE && wst[2] == W_FREE && wst[3] == W_FREE &&
+                   zdirty == 32'd0 && !zw_v;
   wire sys_busy = !(idle_work && bufs_idle && !m_busy);
   assign busy = sys_busy || !f_empty;
   always @(posedge cpu_clk) begin

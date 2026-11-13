@@ -7,6 +7,9 @@
 // Every other surface is lit (sc_span_lit): the texture wrapping, a
 // lightmap loaded by the engine. The frame buffer is RGB565, through a
 // random palette (shaded by the light on lit surfaces).
+// Then the same again with the depth test (direct register 6 = 3: drawn only
+// if at least as near as the z buffer, and texel 0 skipped) over a z buffer
+// of a pattern, against the reference doing the same.
 #include <stdint.h>
 #include "m9b_map.h"
 
@@ -18,9 +21,12 @@ static uint32_t pal[256];   // RGB888
 static uint16_t rgb565(uint32_t c) {
     return (uint16_t)((c >> 19 & 31u) << 11 | (c >> 10 & 63u) << 5 | (c >> 3 & 31u));
 }
-#define SC_PIXEL(i, tex_off, z16) do { ref_fb[i] = rgb565(pal[tex[tex_off]]); ref_zb[i] = (z16); } while (0)
-#define SC_LPIXEL(i, tex_off, scale, z16) \
-    do { uint8_t t_ = tex[tex_off]; ref_fb[i] = sc_shade(pal[t_], t_, scale); ref_zb[i] = (z16); } while (0)
+static int zmode;   // the depth test and texel 0 skipped (the second pass)
+#define ZPASS(t_, z16, i) (!zmode || ((uint16_t)(z16) >= (uint16_t)ref_zb[i] && (t_) != 0))
+#define SC_PIXEL(i, tex_off, z16) do { uint8_t t_ = tex[tex_off]; \
+    if (ZPASS(t_, z16, i)) { ref_fb[i] = rgb565(pal[t_]); ref_zb[i] = (z16); } } while (0)
+#define SC_LPIXEL(i, tex_off, scale, z16) do { uint8_t t_ = tex[tex_off]; \
+    if (ZPASS(t_, z16, i)) { ref_fb[i] = sc_shade(pal[t_], t_, scale); ref_zb[i] = (z16); } } while (0)
 #define SC_LIGHTMAP(k) ((int32_t)ref_lm[k])
 #include "span_core.h"
 #include "spans.h"
@@ -94,6 +100,20 @@ int main(void) {
     SPAN[17] = 320;
     SPAN[18] = ZB_OFF;
     SPAN[19] = 320;
+    uint32_t total_errors = 0;
+    sc_tables();
+  for (zmode = 0; zmode < 2; zmode++) {
+    if (zmode) {
+        // the frame as before; the z buffer a pattern (some pass, some not)
+        for (uint32_t i = 0; i < 320u * ROWS; i++) {
+            fb[i] = rfb[i] = 0xEEEE;
+            zb[i] = rzb[i] = (int16_t)((i * 2654435761u >> 12) & 0x7FFFu);
+        }
+        flush(AT(FB_OFF), 640u * ROWS);
+        flush(AT(ZB_OFF), 640u * ROWS);
+        SPAN[26] = 3;
+        SPAN[18] = ZB_OFF;   // (empties the z cache)
+    }
     uint32_t nsurf = sizeof surf / sizeof surf[0], nspan = sizeof span / sizeof span[0];
     uint32_t j = 0;
     for (uint32_t k = 0; k < nsurf; k++) {
@@ -121,7 +141,6 @@ int main(void) {
     inval(AT(ZB_OFF), 640u * ROWS);
 
     // The reference, in the same order
-    sc_tables();
     uint32_t pixels = 0;
     j = 0;
     for (uint32_t k = 0; k < nsurf; k++) {
@@ -158,7 +177,7 @@ int main(void) {
             errors++;
         }
     }
-    puts_("span pixels ");
+    puts_(zmode ? "zspan pixels " : "span pixels ");
     puthex(pixels);
     puts_(" errors ");
     puthex(errors);
@@ -169,7 +188,10 @@ int main(void) {
     puts_(" cycles ");
     puthex(SPAN[23]);
     putc_('\n');
-    puts_(errors ? "span FAIL\n" : "span PASS\n");
+    puts_(zmode ? (errors ? "zspan FAIL\n" : "zspan PASS\n") : (errors ? "span FAIL\n" : "span PASS\n"));
+    total_errors += errors;
+  }
+    SPAN[26] = 0;
     puts_("done\n");
     for (;;) {
     }
