@@ -455,11 +455,24 @@ the microcode's time per port), `usbbus` (every bus change for 600 ms),
 
 - **One clock:** `system_clk` drives the controller and the SDRAM's clock
   pin, with no phase shift; commands and write data leave on its rising
-  edge, and read data is sampled on a rising edge `rd_extra` clocks after
-  the earliest (SDRAM_CFG; the boot ROM picks it). The pin's routing delays
-  the SDRAM's clock a little, which gives writes their margin
-  (`tests/sdram_dumb` showed this works up to 162 MHz). The earlier phase
-  shift, IODELAYs and falling-edge capture are gone.
+  edge. The pin's routing delays the SDRAM's clock a little, which gives
+  writes their margin (`tests/sdram_dumb` showed this works up to 162 MHz).
+- **Read capture:** each DQ pin goes through an IODELAY (about 18 ps a
+  step, 0..127) into an IDDR, both in its I/O cell, so the read data can
+  be sampled on either edge, 0..3 cycles after the earliest, and moved by
+  up to about 2.3 ns (SDRAM_CFG). The boot ROM sweeps all of it and keeps
+  the middle of the longest passing run, printing the map:
+  ```
+  sdram: +1.0 ###############bb...............
+  sdram: +1.5 ################################
+  sdram: +2.0 ...........................#####
+  sdram: read +1.5, delay 64 (window 128 steps)
+  ```
+  (both boards, 2026-11-14: the window is about 8.4 of the cycle's 9.26 ns).
+  The rising edge alone (+1.0, the only one of the four cycles that
+  passed) left about 1 ns on the early side, which a warm board lost now
+  and then: single bits of fetched instructions read as 0, illegal
+  instruction traps.
 - **Transfers:** ACTIVE, then 8-word bursts back to back, the last with
   auto-precharge, so no row is left open and a refresh fits between any
   two transfers. Cache lines are 2 bursts, DMA blocks 8.

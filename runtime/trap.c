@@ -48,6 +48,9 @@ static void prof_sample(uint32_t epc, const uint32_t *regs) {
 #ifdef PROF_MEMCPY_CALLERS   // =memcpy's size: a sample in memcpy counts at its caller (a leaf: ra holds it)
     { extern char memcpy[]; if (epc - (uint32_t)(uintptr_t)memcpy < (PROF_MEMCPY_CALLERS)) epc = regs[1] - 4u; }
 #endif
+#ifdef PROF_MEMSET_CALLERS   // =memset's size: the same for memset
+    { extern char memset[]; if (epc - (uint32_t)(uintptr_t)memset < (PROF_MEMSET_CALLERS)) epc = regs[1] - 4u; }
+#endif
     uint32_t off = epc - PROF_BASE;
     if (off < PROF_SIZE) { if (prof_hist[off / 16u] != 0xFFFFu) prof_hist[off / 16u]++; }
     else prof_outside++;

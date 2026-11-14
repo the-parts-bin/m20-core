@@ -15,11 +15,14 @@
 // two transfers. Lines are 2 bursts (16 words), DMA blocks 8 (64 words).
 //
 // Timing: one clock. system_clk drives this logic and the SDRAM's clock pin,
-// with no phase shift. Commands and write data leave on its rising edge and
-// read data is sampled on a rising edge, rd_extra clocks after the earliest
-// (SDRAM_CFG in soc.v): the boot ROM finds which one works. The pin's routing
-// delays the SDRAM's clock a little, which is what gives writes their margin
-// (see tests/sdram_dumb).
+// with no phase shift. Commands and write data leave on its rising edge. The
+// pin's routing delays the SDRAM's clock a little, which is what gives writes
+// their margin (see tests/sdram_dumb). Read data goes through an IODELAY and
+// an IDDR in each DQ pin's I/O cell: it is sampled on the rising edge
+// rd_extra clocks after the earliest, or on the falling edge after that
+// (rd_fall), delayed by the IODELAY's taps (dly_*: about 18 ps a step). The
+// boot ROM sweeps all three (SDRAM_CFG in soc.v) and keeps the middle of the
+// widest window.
 //
 // Priorities between transfers: refresh, then cache lines (the CPU is
 // stalled on them), then DMA blocks, one block at a time so that lines get
@@ -44,6 +47,10 @@ module sdram_ctrl #(
 
   // Run-time settings (system_clk domain, static while in use)
   input  wire [1:0]  rd_extra,     // extra read capture delay, cycles
+  input  wire        rd_fall,      // and half a cycle more (the falling edge)
+  input  wire        dly_dyn,      // the read data's IODELAYs: 0 = no delay;
+  input  wire        dly_down,     // 1 = moved a step by each falling edge of
+  input  wire        dly_value,    // dly_value (up, or down with dly_down)
   input  wire        reinit,       // pulse: run the init sequence again
                                    // (after a clock phase change)
   output reg         init_done,
@@ -125,13 +132,24 @@ module sdram_ctrl #(
   assign O_sdram_dqm   = dqm;
   assign O_sdram_addr  = sa;
   assign O_sdram_ba    = sba;
-  assign IO_sdram_dq   = dq_oe ? dq_out : 32'bz;
 
-  // DQ is taken on the rising edge, straight from the pins (so that the
-  // register sits in the I/O cell). (A falling-edge option, for half-cycle
-  // steps, was tried for 162 MHz: a second register or a mux in front kept
-  // the inputs out of the I/O cells, and the window shrank.)
-  always @(posedge system_clk) dq_in_r <= IO_sdram_dq;
+  // DQ: each pin's input through an IODELAY into an IDDR, both in its I/O
+  // cell; the IDDR gives the rising edge's sample (Q0) and the falling
+  // edge's after it (Q1) together at the next rising edge, and dq_in_r takes
+  // one of them a cycle later still. (An earlier falling-edge option took
+  // the pins with a fabric register, which left the I/O cells unused, and
+  // the window shrank.)
+  wire [31:0] dq_raw, dq_dly, dq_q0, dq_q1;
+  genvar dq_i;
+  generate
+    for (dq_i = 0; dq_i < 32; dq_i = dq_i + 1) begin : g_dq
+      IOBUF buf_i (.O(dq_raw[dq_i]), .IO(IO_sdram_dq[dq_i]), .I(dq_out[dq_i]), .OEN(~dq_oe));
+      IODELAY #(.C_STATIC_DLY(0)) dly_i (.DO(dq_dly[dq_i]), .DF(), .DI(dq_raw[dq_i]),
+                                         .SDTAP(dly_dyn), .SETN(dly_down), .VALUE(dly_value));
+      IDDR ddr_i (.Q0(dq_q0[dq_i]), .Q1(dq_q1[dq_i]), .D(dq_dly[dq_i]), .CLK(system_clk));
+    end
+  endgenerate
+  always @(posedge system_clk) dq_in_r <= rd_fall ? dq_q1 : dq_q0;
 
   // ---------------------------------------------------------------------
   // Requests
@@ -196,7 +214,7 @@ module sdram_ctrl #(
   wire [6:0] wpn = kn + 7'd2 - T_RCD;
   // (A read's last beat has to be in before the next transfer changes
   // burst_line and the rest, so its end moves with the capture.)
-  wire [6:0] k_end = T_RCD + x_words + (x_write ? (T_WR + T_RP + 1) : 7'd7 + {5'd0, rd_extra});
+  wire [6:0] k_end = T_RCD + x_words + (x_write ? (T_WR + T_RP + 1) : 7'd9 + {5'd0, rd_extra});
 
   // The next transfer, prepared while idle (registered: the arbitration
   // and the address selection took a cycle of their own at 162 MHz). A
@@ -219,9 +237,10 @@ module sdram_ctrl #(
   end
 
   // Read capture: a flag per issued word, delayed to when its data is in
-  // dq_in_r (CL + 1 + rd_extra edges after the command edge).
+  // dq_in_r (CL + 3 + rd_extra edges after the command edge: the IDDR's
+  // two registers, then dq_in_r).
   reg  [7:0] rd_sr;
-  wire       rd_take = rd_sr[CL + rd_extra];
+  wire       rd_take = rd_sr[CL + 2 + rd_extra];
   reg  [5:0] rj;          // words captured in this transfer
   reg  [31:0] rd_lo;
   reg        ack_line_rd; // refill: beat 0 written into rbuf at the next edge
