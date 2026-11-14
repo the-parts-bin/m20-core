@@ -124,7 +124,7 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
   always @(posedge cpu_clk) begin
     if (cpu_rst) wp <= 10'd0;
     else if (cmd_we && !cmd_full) begin
-      fifo[wp[8:0]] <= {cmd_data, cmd_reg};   // (stored swapped: f_q puts it back)
+      fifo[wp[8:0]] <= {cmd_reg, cmd_data};
       wp <= wp + 10'd1;
     end
   end
@@ -154,7 +154,15 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
   // -------------------------------------------------------------------
   // Command processing
   // -------------------------------------------------------------------
-  reg [35:0] f_q;          // the FIFO's head, read one clock after rp moves
+  // The head: the FIFO's entry, read one clock after rp moves, or a row
+  // the edge walk made. The FIFO's block RAM is read into a register of
+  // its own, only when an entry is taken from it (never at the address the
+  // CPU may be writing: UG285; a register with two sources let the tools
+  // read it every clock, and an empty FIFO's writes were damaged).
+  reg [35:0] fifo_q;
+  reg [35:0] g_q;          // a row of the edge walk, as a span command
+  reg        f_from_fifo;  // the head is fifo_q's
+  wire [35:0] f_q = f_from_fifo ? fifo_q : g_q;
   reg        f_valid;      // f_q holds an entry not yet taken
   reg        f_pend;       // a read in flight
   wire       f_empty = rp == wp;
@@ -279,6 +287,11 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
     fq_ze <= zb_base + {3'd0, v_zb, 1'b0} + {11'd0, span_ue, 1'b0};
   end
 
+  // The FIFO's read: its entry into fifo_q, the clock rp moves on
+  wire fifo_rd = !cpu_rst && !f_valid && !f_pend && !g1_full && !g_act && !f_empty;
+  always @(posedge cpu_clk)
+    if (fifo_rd) fifo_q <= fifo[rp[8:0]];
+
   reg  tex_new;            // tex_base changed: empty the texel cache
   reg  lm_start;           // LIT_B: load the lightmap
 
@@ -313,12 +326,13 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
       if (!f_valid && !f_pend) begin
         if (g1_full) begin
           if (g1_x0 < g1_xe) begin   // a span {count, v, u}
-            f_q <= {4'd0, 3'b000, g1_xe[9:0] - g1_x0[9:0], g1_y, g1_x0[9:0]};
+            g_q <= {4'd0, 3'b000, g1_xe[9:0] - g1_x0[9:0], g1_y, g1_x0[9:0]};
+            f_from_fifo <= 1'b0;
             f_pend <= 1'b1;
           end
           g1_full <= 1'b0;
-        end else if (!g_act && !f_empty) begin
-          f_q <= {fifo[rp[8:0]][3:0], fifo[rp[8:0]][35:4]};
+        end else if (fifo_rd) begin   // (fifo_q takes it, below)
+          f_from_fifo <= 1'b1;
           rp <= rp + 10'd1;
           f_pend <= 1'b1;
         end
