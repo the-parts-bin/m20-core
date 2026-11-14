@@ -189,6 +189,7 @@ any access at or above 16 MB traps). Software takes the map from
 | `0x490050` | SPAN_STATUS: bit 31 busy (queued, drawing or not yet written), bits 9:0 FIFO entries used |
 | `0x490054`–`0x49005C` | SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES: counters (pixels drawn, texel cache misses, CPU cycles busy) |
 | `0x490060`, `0x490064` | SPAN_PAL_INDEX, SPAN_PAL_DATA: the engine's palette, RGB888 (a write to DATA sets one entry and counts the index up) |
+| `0x490068` | SPAN_ZTEST: bit 0 the depth test, bit 1 texel 0 not drawn (with the test) |
 
 The I/O region (`0x400000`–`0x7FFFFF`) is uncached and goes through the
 CPU's cacheless data bus. The single interrupt goes to the machine
@@ -249,12 +250,22 @@ is the reference: the C model the RTL is checked against bit for bit
   lightmap of up to 31 × 31 samples, loaded into block RAM; each pixel is
   the palette's colour times the bilinear light (128 = 1.0, up to 2.0),
   RGB565. Texels 224..255 are left unlit (Quake's fullbright colours).
-- **Per pixel** after `span_core`: the texel from a 2 KB direct-mapped
-  texel cache (32 lines of 64 bytes), the palette, the shading (DSP), and
-  two 64-byte write buffers each for the frame and z buffers, written back
-  through the SDRAM controller's engine port with byte masks. Z is always
-  written (a program that needs none points SPAN_ZB at a dummy row with
-  stride 0).
+  LIT_A's bit 29 takes the texture as 8 × 8 tiles of 64 bytes (a row of
+  tiles after another; sizes of at least 8), so that a texel cache line
+  holds a square of texels whichever way the span crosses the texture.
+- **Per pixel** after `span_core`: the texel from an 8 KB direct-mapped
+  texel cache (128 lines of 64 bytes, the index hashed with the tag's low
+  bits), the palette, the shading (DSP), and two 64-byte write buffers
+  each for the frame and z buffers, written back through the SDRAM
+  controller's engine port with byte masks. Z is always written (a program
+  that needs none points SPAN_ZB at a dummy row with stride 0).
+- **The depth test** (SPAN_ZTEST): a pixel is drawn, and its depth
+  written, only if it's at least as near as the z buffer there (the top
+  half of 1/z: bigger is nearer). The z buffer then goes through a z cache
+  (32 lines of 64 bytes) instead of the write buffers; while a span is
+  drawn, the next span's z lines are fetched (the next command in the
+  FIFO). Writing SPAN_ZB_BASE empties the z cache: the CPU clears the
+  buffer before each frame.
 - **Busy** covers everything queued, drawing or not yet written back: when
   it drops, all pixels are in SDRAM.
 
@@ -497,6 +508,11 @@ own.
   counts block RAM reads of an address being written.
 - `sim/run_span.sh`: `span_core.v` against `firmware/span_core.h` on random
   surfaces and spans.
+- `sim/run_trace.sh`: `span_engine.v` (Verilator) on a command trace that
+  a program's PC build recorded (TRX: `M20_TRACE=frames`): the cycles it
+  takes and where they go (pixels, texel and z misses, write buffers, the
+  sequencer), the SDRAM requests by kind, and the frame it drew, to
+  compare engine versions bit for bit.
 - `sim/run_sd.sh`: the SD driver against an SD card model (SPI mode, High
   Speed, streamed reads, recovery), with board-like pin delays.
 - `sim/run_usb.sh`: the USB host core, both ports, against two low-speed

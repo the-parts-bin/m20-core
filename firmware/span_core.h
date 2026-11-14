@@ -32,7 +32,15 @@ typedef struct {
     int32_t soff, toff;         // the texel of the surface's (0, 0) ((texturemins >> mip) & (size - 1))
     int32_t lshift;             // texels per lightmap sample: 2^lshift (4 - mip)
     int32_t lw;                 // lightmap samples per row ((extents[0] >> 4) + 1)
+    int32_t tiled;              // the texture in 8 x 8 tiles of 64 bytes, a row of tiles
+                                // after another (sizes >= 8; LIT_A bit 29): sc_tiled()
 } sc_regs_t;
+
+// A texel's offset in a tiled texture (2^tw_log2 wide): the tile row, the
+// tile, the texel in the tile
+static inline int32_t sc_tiled(int32_t x, int32_t y, int32_t tw_log2) {
+    return ((y >> 3) << (tw_log2 + 3)) | ((x >> 3) << 6) | ((y & 7) << 3) | (x & 7);
+}
 
 // 1/m for m in [1, 2): 2^17 / (1 + i/1024), i = 0..1024 (17-18 bits),
 // and 1/n for the last segment's step: 65536 / n, n = 1..SC_SEG-1
@@ -191,7 +199,8 @@ static void sc_span_lit(const sc_regs_t *r, int32_t u, int32_t v, int32_t count)
         for (int32_t k = 0; k < n; k++, i++) {
             int32_t x = ((s >> 16) + r->soff) & smask;
             int32_t y = ((t >> 16) + r->toff) & tmask;
-            SC_LPIXEL(i, (y << r->tw_log2) + x, sc_scale(l), (int16_t)(zpix >> 16));
+            SC_LPIXEL(i, r->tiled ? sc_tiled(x, y, r->tw_log2) : (y << r->tw_log2) + x,
+                      sc_scale(l), (int16_t)(zpix >> 16));
             s += ss;
             t += ts;
             l += ls;

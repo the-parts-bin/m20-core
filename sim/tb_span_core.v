@@ -43,7 +43,7 @@ module tb;
     .clk(clk), .rst(rst),
     .tex_w(tex_w), .es(es), .et(et),
     .rf_a1(rf_a1), .rf_a2(rf_a2), .rf_q1(rf[rf_a1]), .rf_q2(rf[rf_a2]), .zu(zu),
-    .lit(lit), .tw_log2(tw_log2), .th_log2(th_log2), .soff(soff), .toff(toff),
+    .lit(lit), .tiled(1'b0), .tw_log2(tw_log2), .th_log2(th_log2), .soff(soff), .toff(toff),
     .lshift(lshift), .lw(lw), .lm_k(lm_k), .lm_q(lm_q),
     .span_valid(span_valid), .span_u(span_u), .span_v(span_v), .span_count(span_count),
     .span_ready(span_ready),

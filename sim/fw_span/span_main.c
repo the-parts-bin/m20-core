@@ -22,6 +22,8 @@ static uint16_t rgb565(uint32_t c) {
     return (uint16_t)((c >> 19 & 31u) << 11 | (c >> 10 & 63u) << 5 | (c >> 3 & 31u));
 }
 static int zmode;   // the depth test and texel 0 skipped (the second pass)
+// (and in the second pass, lit textures of 8 x 8 or more are tiled)
+#define TILED(L) (zmode && (L)[1] >= 3 && (L)[2] >= 3)
 #define ZPASS(t_, z16, i) (!zmode || ((uint16_t)(z16) >= (uint16_t)ref_zb[i] && (t_) != 0))
 #define SC_PIXEL(i, tex_off, z16) do { uint8_t t_ = tex[tex_off]; \
     if (ZPASS(t_, z16, i)) { ref_fb[i] = rgb565(pal[t_]); ref_zb[i] = (z16); } } while (0)
@@ -121,8 +123,8 @@ int main(void) {
         const uint8_t *L = lit[k];
         if (L[0]) {
             SPAN[0] = LIT_B | 1u << 27 | (uint32_t)L[7] << 22 | (uint32_t)L[6] << 17 | (LM_OFF + 512u * k) >> 6;
-            SPAN[0] = LIT_A | (uint32_t)L[5] << 26 | (uint32_t)L[2] << 22 | (uint32_t)L[1] << 18 |
-                      (uint32_t)L[4] << 9 | L[3];
+            SPAN[0] = LIT_A | (uint32_t)TILED(L) << 29 | (uint32_t)L[5] << 26 | (uint32_t)L[2] << 22 |
+                      (uint32_t)L[1] << 18 | (uint32_t)L[4] << 9 | L[3];
         } else {
             SPAN[0] = LIT_B;
         }
@@ -148,7 +150,7 @@ int main(void) {
         const uint8_t *L = lit[k];
         sc_regs_t g = {r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9],
                        r[10], r[11], r[12], r[13], r[14], r[15],
-                       L[1], L[2], L[3], L[4], L[5], L[6]};
+                       L[1], L[2], L[3], L[4], L[5], L[6], TILED(L)};
         ref_lm = lmap[k];
         for (; j < nspan && (uint32_t)span[j][0] == k; j++) {
             ref_fb = rfb + span[j][2] * 320 + span[j][1];

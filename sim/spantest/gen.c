@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
     }
     sc_tables();
     for (int k = 0; k < surfaces; k++) {
-        sc_regs_t r;
+        sc_regs_t r = {0};
         int kind = k % 3;   // 0 mild, 1 steep, 2 near-degenerate
         int w = 8 << (rand() % 6);              // 8 .. 256 texels
         int h = 8 << (rand() % 6);

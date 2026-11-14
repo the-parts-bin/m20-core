@@ -147,6 +147,7 @@ module span_core (
   // Lit spans (span_core.h, sc_span_lit): the texture itself, wrapping
   // (sizes 2^tw_log2 x 2^th_log2), lit from the surface's lightmap
   input  wire               lit,
+  input  wire               tiled,        // the texture in 8 x 8 tiles of 64 bytes (each a row of tiles in turn)
   input  wire        [3:0]  tw_log2, th_log2,
   input  wire        [8:0]  soff, toff,
   input  wire        [2:0]  lshift,
@@ -292,7 +293,11 @@ module span_core (
   wire [15:0] ly_sum = px_t[31:16] + {7'd0, toff};
   wire [15:0] lx = lx_sum & ~(16'hFFFF << tw_log2);
   wire [15:0] ly = ly_sum & ~(16'hFFFF << th_log2);
-  wire [23:0] lit_tex = ({8'd0, ly} << tw_log2) | {8'd0, lx};
+  wire [23:0] lin_tex = ({8'd0, ly} << tw_log2) | {8'd0, lx};
+  // tiled (sizes >= 8): the tile row, the tile in it, the texel in the tile
+  wire [23:0] til_tex = ({11'd0, ly[15:3]} << (tw_log2 + 4'd3)) | ({11'd0, lx[15:3]} << 6) |
+                        {18'd0, ly[2:0], lx[2:0]};
+  wire [23:0] lit_tex = tiled ? til_tex : lin_tex;
   wire [17:0] l_inv = 18'd65536 - px_l;
   // (>> 16 rounded toward 0: floor, plus 1 when negative with bits below)
   wire signed [31:0] ps_tz = ps[47:16] + {31'd0, ps[49] && ps[15:0] != 16'd0};
