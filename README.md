@@ -188,7 +188,7 @@ any access at or above 16 MB traps). Software takes the map from
 | `0x490040`–`0x49004C` | SPAN_FB_BASE, SPAN_FB_STRIDE, SPAN_ZB_BASE, SPAN_ZB_STRIDE (SDRAM byte offsets; strides in pixels) |
 | `0x490050` | SPAN_STATUS: bit 31 busy (queued, drawing or not yet written), bits 9:0 FIFO entries used |
 | `0x490054`–`0x49005C` | SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES: counters (pixels drawn, texel cache misses, CPU cycles busy) |
-| `0x490060`, `0x490064` | SPAN_PAL_INDEX, SPAN_PAL_DATA: the engine's palette, RGB888 (a write to DATA sets one entry and counts the index up) |
+| `0x490060`, `0x490064` | SPAN_PAL_INDEX, SPAN_PAL_DATA: the engine's palettes, RGB888, two banks (index 0..511, bank 1 from 256; a write to DATA sets one entry and counts the index up) |
 | `0x490068` | SPAN_ZTEST: bit 0 the depth test, bit 1 texel 0 not drawn (with the test) |
 
 The I/O region (`0x400000`–`0x7FFFFF`) is uncached and goes through the
@@ -253,6 +253,15 @@ is the reference: the C model the RTL is checked against bit for bit
   LIT_A's bit 29 takes the texture as 8 × 8 tiles of 64 bytes (a row of
   tiles after another; sizes of at least 8), so that a texel cache line
   holds a square of texels whichever way the span crosses the texture.
+  LIT_B's bit 28 picks the palette bank (TRX: the faces under water).
+- **Edges:** sub-command EDGE (11) has the engine make a face's rows
+  itself: a header `{L[29], R[28], clip[27], y0[17:9], y1[8:0]}`, then the
+  words it flags (the window `{right[25:16], left[9:0]}`; the left edge's
+  x and step; the right edge's: 16.16, signed). Rows y0 .. y1 − 1 become
+  spans from min(xl, xr) >> 16 to max(xl, xr) >> 16, clamped to the window
+  (`sc_edge_row` in `span_core.h`); an edge that isn't sent again goes on
+  from where it got to. TR1: half the FIFO words, and no per-row work on
+  the CPU.
 - **Per pixel** after `span_core`: the texel from an 8 KB direct-mapped
   texel cache (128 lines of 64 bytes, the index hashed with the tag's low
   bits), the palette, the shading (DSP), and two 64-byte write buffers

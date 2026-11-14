@@ -27,14 +27,22 @@
 //
 // Lit spans (span_core.h, sc_span_lit): the span command's data bits
 // 31:30 pick a sub-command: 00 a span, 01 LIT_A {tiled[29], lshift[28:26],
-// th_log2[25:22], tw_log2[21:18], toff[17:9], soff[8:0]}, 10 LIT_B {lit[27],
-// lh[26:22], lw[21:17], the lightmap's 64-byte line[16:0]} (taken as
-// register writes). LIT_B with lit set loads the lightmap (lw x lh bytes)
-// into block RAM first.
+// th_log2[25:22], tw_log2[21:18], toff[17:9], soff[8:0]}, 10 LIT_B
+// {palette bank[28], lit[27], lh[26:22], lw[21:17], the lightmap's 64-byte
+// line[16:0]} (taken as register writes), 11 EDGE (the edge walk, below).
+// LIT_B with lit set loads the lightmap (lw x lh bytes) into block RAM
+// first.
 //
-// The frame buffer is RGB565: every texel goes through the palette (256 x
-// RGB888 in block RAM, written through the direct registers 4: its index,
-// 5: a colour, the index counting up), and a lit one is shaded by its
+// The edge walk: EDGE's rows become spans in the engine (a face's rows
+// without a command each). It takes the words its header flags, then
+// makes the rows y0 .. y1 - 1 one at a time into the FIFO's head (which
+// waits for them), as span_core.h's sc_edge_row; an edge not sent again
+// goes on from where it got to.
+//
+// The frame buffer is RGB565: every texel goes through the palette (two
+// banks of 256 x RGB888 in block RAM, written through the direct registers
+// 4: the index, 0..511, bank 1 from 256; 5: a colour, the index counting
+// up; LIT_B picks the bank), and a lit one is shaded by its
 // brightness (span_core.h, sc_shade), in two more stages:
 //   C  the palette's output; the brightness (128 = 1.0 when unlit or a
 //      fullbright colour)
@@ -124,8 +132,8 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
   // Direct registers (steady while used)
   reg [22:0] fb_base, zb_base;
   reg [9:0]  fb_stride, zb_stride;
-  reg [7:0]  pal_wa;
-  reg [23:0] pal [0:255];        // the palette, RGB888: block RAM
+  reg [8:0]  pal_wa;
+  reg [23:0] pal [0:511];        // the palettes (2 banks), RGB888: block RAM
   wire pal_we = reg_we && reg_sel == 3'd5;
   reg        ztest = 1'b0, zskip0 = 1'b0;
   reg        zinv;               // the z base written: empty the z cache
@@ -136,8 +144,8 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
       3'd1: fb_stride <= reg_data[9:0];
       3'd2: zb_base <= reg_data[22:0];
       3'd3: zb_stride <= reg_data[9:0];
-      3'd4: pal_wa <= reg_data[7:0];
-      3'd5: begin pal[pal_wa] <= reg_data[23:0]; pal_wa <= pal_wa + 8'd1; end
+      3'd4: pal_wa <= reg_data[8:0];
+      3'd5: begin pal[pal_wa] <= reg_data[23:0]; pal_wa <= pal_wa + 9'd1; end
       3'd6: begin ztest <= reg_data[0]; zskip0 <= reg_data[1]; end
       default: ;
     endcase
@@ -168,6 +176,29 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
   reg        [8:0]  soff, toff;
   reg        [2:0]  lshift;
   reg        [4:0]  lw, lh;
+  reg               pal_bank = 1'b0;   // LIT_B: the palette used
+
+  // The edge walk (EDGE: sub-command 11): its header {L[29], R[28],
+  // clip[27], y0[17:9], y1[8:0]} and then the words it flags, in this
+  // order: the clip window {clip_r[25:16], clip_l[9:0]}, the left edge's x
+  // and step, the right edge's x and step (16.16, signed). The rows y0 ..
+  // y1 - 1 are made into spans as span_core.h's sc_edge_row: from min(xl,
+  // xr) >> 16 to max(xl, xr) >> 16 (exclusive), clamped to the window, none
+  // if empty; then both x step on.
+  reg  [4:0]  g_todo;            // the words still to come: clip, xl, dl, xr, dr
+  reg  [8:0]  g_y, g_y1;
+  reg         g_act;             // rows to make
+  reg  signed [31:0] g_xl, g_dl, g_xr, g_dr;
+  reg  [9:0]  g_clip_l, g_clip_r;
+  // A row worked out (stage 1), waiting for the head
+  reg         g1_full;
+  reg  signed [15:0] g1_x0, g1_xe;
+  reg  [8:0]  g1_y;
+  wire        g_lt = g_xl <= g_xr;
+  wire signed [15:0] g_a = g_lt ? g_xl[31:16] : g_xr[31:16];
+  wire signed [15:0] g_b = g_lt ? g_xr[31:16] : g_xl[31:16];
+  wire signed [15:0] g_cl = {6'd0, g_clip_l};
+  wire signed [15:0] g_cr = {6'd0, g_clip_r} + 16'sd1;
 
   // The lightmap: 64 x 64 bits of block RAM (written by the loader on
   // sys_clk, below), read a byte at a time (registered: a clock late)
@@ -232,13 +263,17 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
   // command's kind and a span's buffer addresses (fb/zb base and stride
   // are set while idle)
   reg         fk_lit, fk_span;     // LIT_A/LIT_B; a span
+  reg         fk_edge, fk_data;    // an EDGE header; a word it flagged
   reg  [22:0] fq_fb, fq_zb, fq_ze;   // (fq_ze: the span's last depth)
   wire [18:0] v_fb = span_v_in * fb_stride;   // (pixels; 2 bytes each, as z)
   wire [18:0] v_zb = span_v_in * zb_stride;
   wire [10:0] span_ue = {1'b0, span_u_in} + {1'b0, f_q[28:19]} - 11'd1;   // its last pixel
   always @(posedge cpu_clk) begin
-    fk_lit  <= f_q[35:32] == 4'd0 && f_q[31:30] != 2'd0;
-    fk_span <= f_q[35:32] == 4'd0 && f_q[31:30] == 2'd0;
+    // (a flagged word is data, whatever its bits)
+    fk_data <= g_todo != 5'd0;
+    fk_lit  <= g_todo == 5'd0 && f_q[35:32] == 4'd0 && (f_q[31:30] == 2'd1 || f_q[31:30] == 2'd2);
+    fk_span <= g_todo == 5'd0 && f_q[35:32] == 4'd0 && f_q[31:30] == 2'd0;
+    fk_edge <= g_todo == 5'd0 && f_q[35:32] == 4'd0 && f_q[31:30] == 2'd3;
     fq_fb <= fb_base + {3'd0, v_fb, 1'b0} + {12'd0, span_u_in, 1'b0};
     fq_zb <= zb_base + {3'd0, v_zb, 1'b0} + {12'd0, span_u_in, 1'b0};
     fq_ze <= zb_base + {3'd0, v_zb, 1'b0} + {11'd0, span_ue, 1'b0};
@@ -256,20 +291,65 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
       f_valid <= 1'b0;
       f_pend <= 1'b0;
       next_full <= 1'b0;
+      g_todo <= 5'd0;
+      g_act <= 1'b0;
+      g1_full <= 1'b0;
     end else begin
       if (next_taken) next_full <= 1'b0;
-      // Keep the head read: one entry at a time
-      if (!f_valid && !f_pend && !f_empty) begin
-        f_q <= {fifo[rp[8:0]][3:0], fifo[rp[8:0]][35:4]};
-        rp <= rp + 10'd1;
-        f_pend <= 1'b1;
+      // The edge walk's rows: one worked out (stage 1) as the last goes to
+      // the head
+      if (g_act && !g1_full) begin
+        g1_x0 <= g_a < g_cl ? g_cl : g_a;
+        g1_xe <= g_b > g_cr ? g_cr : g_b;
+        g1_y <= g_y;
+        g1_full <= 1'b1;
+        g_xl <= g_xl + g_dl;
+        g_xr <= g_xr + g_dr;
+        g_y <= g_y + 9'd1;
+        if (g_y + 9'd1 >= g_y1) g_act <= 1'b0;
+      end
+      // Keep the head read: one entry at a time, the edge walk's rows first
+      // (the FIFO waits for them)
+      if (!f_valid && !f_pend) begin
+        if (g1_full) begin
+          if (g1_x0 < g1_xe) begin   // a span {count, v, u}
+            f_q <= {4'd0, 3'b000, g1_xe[9:0] - g1_x0[9:0], g1_y, g1_x0[9:0]};
+            f_pend <= 1'b1;
+          end
+          g1_full <= 1'b0;
+        end else if (!g_act && !f_empty) begin
+          f_q <= {fifo[rp[8:0]][3:0], fifo[rp[8:0]][35:4]};
+          rp <= rp + 10'd1;
+          f_pend <= 1'b1;
+        end
       end
       if (f_pend) begin
         f_pend <= 1'b0;
         f_valid <= 1'b1;
       end
       if (f_valid) begin
-        if (fk_lit) begin
+        if (fk_data) begin
+          // a word EDGE flagged
+          if (g_todo[4]) begin
+            g_clip_l <= f_q[9:0]; g_clip_r <= f_q[25:16];
+            g_todo[4] <= 1'b0;
+          end else if (g_todo[3]) begin g_xl <= f_q[31:0]; g_todo[3] <= 1'b0; end
+          else if (g_todo[2]) begin g_dl <= f_q[31:0]; g_todo[2] <= 1'b0; end
+          else if (g_todo[1]) begin g_xr <= f_q[31:0]; g_todo[1] <= 1'b0; end
+          else begin g_dr <= f_q[31:0]; g_todo[0] <= 1'b0; end
+          // (the last one: the rows start)
+          if ((g_todo & (g_todo - 5'd1)) == 5'd0) g_act <= g_y < g_y1;
+          f_valid <= 1'b0;
+        end else if (fk_edge) begin
+          // EDGE: once the last one's rows are all made
+          if (!g_act && !g1_full) begin
+            g_todo <= {f_q[27], f_q[29], f_q[29], f_q[28], f_q[28]};
+            g_y <= f_q[17:9];
+            g_y1 <= f_q[8:0];
+            if (f_q[29:27] == 3'd0) g_act <= f_q[17:9] < f_q[8:0];
+            f_valid <= 1'b0;
+          end
+        end else if (fk_lit) begin
           // LIT_A, LIT_B: register writes
           if (drained && !lm_start) begin
             if (f_q[31:30] == 2'd1) begin
@@ -278,6 +358,7 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
               tiled <= f_q[29];
             end else begin
               lit <= f_q[27]; lh <= f_q[26:22]; lw <= f_q[21:17]; lm_base <= f_q[16:0];
+              pal_bank <= f_q[28];
               lm_start <= f_q[27];
             end
             f_valid <= 1'b0;
@@ -400,7 +481,7 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
     // it, UG285; D gets a bubble then.)
     if (t_move) tdata_q <= tdata[{t_idx, t_addr[5:3]}];
     if (!stall) begin
-      if (!pal_we) pal_q <= pal[d_texel];   // (written with the engine idle: UG285)
+      if (!pal_we) pal_q <= pal[{pal_bank, d_texel}];   // (written with the engine idle: UG285)
       e_r <= pal_q[23:16] * c_scale;
       e_g <= pal_q[15:8] * c_scale;
       e_b <= pal_q[7:0] * c_scale;
@@ -557,7 +638,8 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
   always @(posedge cpu_clk) ack_q <= eng_ack_toggle;
   wire       ack_now = ack_q != m_ack_seen;
   reg        m_ack_seen;
-  wire       idle_work = f_empty && !f_valid && !f_pend && core_idle && !span_valid &&
+  wire       idle_work = f_empty && !f_valid && !f_pend && !g_act && !g1_full && g_todo == 5'd0 &&
+                         core_idle && !span_valid &&
                          !cp_valid && !t_valid && !d_valid && !c_valid && !e_valid && !lm_loading;
   integer i;
 

@@ -47,6 +47,19 @@ static inline int32_t sc_tiled(int32_t x, int32_t y, int32_t tw_log2) {
 static uint32_t sc_recip[1025];
 static uint32_t sc_inv_n[SC_SEG];
 
+// The edge walk (span_engine.v's EDGE command): a row's span from the two
+// edges' x at that row (16.16, signed) and the window (clip_l .. clip_r):
+// from min(xl, xr) >> 16 to max(xl, xr) >> 16 (exclusive), clamped. Returns
+// its count (0: no span) and sets *x0. The engine then steps both x.
+static inline int32_t sc_edge_row(int32_t xl, int32_t xr, int32_t clip_l, int32_t clip_r,
+                                  int32_t *x0) {
+    int32_t a = (xl <= xr ? xl : xr) >> 16, b = (xl <= xr ? xr : xl) >> 16;
+    a = a < clip_l ? clip_l : a;
+    b = b > clip_r + 1 ? clip_r + 1 : b;
+    *x0 = a;
+    return b > a ? b - a : 0;
+}
+
 static void sc_tables(void) {
     for (int i = 0; i <= 1024; i++) sc_recip[i] = (uint32_t)((1u << 27) / (1024u + (uint32_t)i));
     for (int n = 1; n < SC_SEG; n++) sc_inv_n[n] = 65536u / (uint32_t)n;
