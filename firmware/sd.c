@@ -143,6 +143,9 @@ int sd_init(sd_info_t *info) {
     block_addr = v2 && (info->ocr & 0x40000000u);
     info->block_addr = (uint8_t)block_addr;
 
+#ifndef SD_HS_DIV
+#define SD_HS_DIV 0
+#endif
     // m20: CLOCK_HZ / 4, 13.5 MHz (SPI mode allows 25; CLOCK_HZ / 2 would
     // be 27). Not tried with a card yet.
     SPI_DIV = 1;
@@ -161,7 +164,7 @@ int sd_init(sd_info_t *info) {
         // m20: CLOCK_HZ / 2, 27 MHz (the m9b's SPI_DIV_HS would be 54, over
         // the 50 allowed; the bitstream has it off). Sampling as before, at
         // the end of the cycle: not tried with a card yet.
-        SPI_DIV = 0;
+        SPI_DIV = SD_HS_DIV;
     }
 #endif
     uint8_t csd[16];

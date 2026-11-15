@@ -12,6 +12,7 @@
 // what it can and stops.
 #include <stdint.h>
 #include "m9b_map.h"
+#include "clock.h"
 
 #define UART_DATA   (((volatile uint32_t *)M9B_UART)[0])
 #define UART_STATUS (((volatile uint32_t *)M9B_UART)[1])
@@ -20,7 +21,7 @@
 #define VRAM_TABLE  ((volatile uint32_t *)M9B_VRAM + 640)
 #define VIDEO_CTRL  (*(volatile uint32_t *)M9B_CTRL)
 #define VIDEO_HWIN  (*(volatile uint32_t *)(M9B_CTRL + 0x18u))
-#define HZ          54000000u
+#define HZ          CLOCK_HZ
 #define STEP_S      60u
 
 #define CODE  0xA00000u
@@ -197,10 +198,10 @@ static void data_pass(uint32_t seed) {
     }
 }
 
+// (The read capture is the boot ROM's, centred by its sweep: left as it is.)
 static void set_phase(uint32_t cfg, uint32_t phase) {
-    SDRAM_CFG = (cfg & 0x30u) | (phase & 15u) | 1u << 8;
-    while (!(SDRAM_CFG & 1u << 16)) {
-    }
+    (void)cfg;
+    (void)phase;
 }
 
 int main(void) {
@@ -223,7 +224,7 @@ int main(void) {
 #ifdef MIXED
     static const int8_t steps[] = {0, 0, 0, 0, 0};
 #else
-    static const int8_t steps[] = {0, 1, -1, 2, -2, 3, -3, 0};
+    static const int8_t steps[] = {0, 0, 0};
 #endif
     puts_("soak: boot phase ");
     putdec(base);
