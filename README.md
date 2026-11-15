@@ -90,6 +90,7 @@ on the Tang Nano 20K.
 | `tools/sdimg/` | makes an SD card image (exFAT, 128 KB clusters) with the firmware's FatFs |
 | `tools/mkdisk/` | makes the flash disk image and writes it into the SPI flash |
 | `tools/m9bctl.py` | drives a running program over the UART: screenshots, keys, profiles |
+| `tools/trapdump.py` | reads a trap dump (`TRAP.BIN` from the SD card) with the program's ELF |
 | `tools/tdrun.py` | a Quake timedemo run in one process that never stops reading the UART |
 | `tools/prof.py` | maps a profile build's PC samples to functions: `prof.py ELF LOG` |
 | `tools/soak/` | SDRAM soak test (instruction and data refills, write-backs) with the video running |
@@ -360,6 +361,31 @@ creating missing directories, reads it back and sends its checksum.
   differs. Nothing on the card is deleted.
 - `sdput.py put LOCAL REMOTE [...]`, `ls [DIR]`, `rm REMOTE [...]`,
   `rawtest` (a write test on the card's last sector, restored after).
+- `sdput.py get REMOTE LOCAL [--offset N] [--length N]` copies a file to
+  the PC, in 16 KB pieces, each checked and asked for again if it fails
+  (the BL616 bridge drops bytes from long streams to the PC; 3000000 baud
+  doesn't work in that direction at all). About 78 KB/s.
+- `sdput.py alloc [REMOTE [BYTES]]` makes the trap dump file (below).
+
+**Trap dumps.** After a fatal trap's report (`runtime/trap.c`), the
+registers (integer and float, mcause/mepc/mtval, the instruction, mstatus,
+the clock) and all 8 MB of SDRAM go to `TRAP.BIN` on the card, about 8 s.
+The handler writes raw sectors only: `sdput.py alloc` makes the file once,
+contiguous, with marks in its first and last sectors, and on a trap the
+card is initialised afresh (the trap may have come mid-transfer), FatFs is
+asked read-only, on its own mount, where the file starts, and the marks are
+checked before anything is written. The header goes last, marked complete
+("M20TRAP1"). A trap during the dump, a program on the flash disk, or a
+missing or unmarked file: only the report, as before. Then:
+
+    sdput.py get TRAP.BIN trap.bin
+    trapdump.py trap.bin ../quake/build-pgo/quake.elf [--mem ADDR LEN] [--image ADDR W H OUT.png]
+
+prints the trap and registers with functions and lines, a backtrace
+guessed from return addresses on the stack, and the code and read-only
+data in the dumped RAM against the ELF (a word that differs there means
+the memory or a fetch was damaged, not the program). A hang without a trap
+(the CPU stopped on a memory access) writes nothing.
 
 **Protocol** (`sdput.c`): the loader's frames, each a full 2 KB block.
 File data goes in windows of 64 blocks (128 KB): the host sends them back

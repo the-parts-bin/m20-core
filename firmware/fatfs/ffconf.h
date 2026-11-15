@@ -43,7 +43,9 @@
 /* This option switches fast seek feature. (0:Disable or 1:Enable) */
 
 
+#ifndef FF_USE_EXPAND	/* m20: tools/sdput builds with -DFF_USE_EXPAND=1 (alloc: contiguous files) */
 #define FF_USE_EXPAND	0
+#endif
 /* This option switches f_expand(). (0:Disable or 1:Enable) */
 
 

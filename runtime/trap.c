@@ -85,6 +85,108 @@ static uint32_t get_freg(uint32_t r) {
 
 uint32_t *m9b_irq_regs;     // the interrupted registers, for a program's vblank_flip
 
+// Trap dump: after a fatal trap's report, the registers and all 8 MB of
+// SDRAM go to TRAP.BIN on the SD card, for tools/trapdump.py. The file is
+// made beforehand, contiguous, by tools/sdput/sdput.py alloc, so that this
+// only writes raw sectors (sd_write): FatFs is only asked, read-only, where
+// the file starts, on a mount of its own (the program's may be what broke).
+// Its first and last sectors carry marks (M20TRAP0 / M20TRAPE) that are
+// checked before anything is written, so a wrong position writes nothing.
+// Layout, 512-byte sectors: 0 the header (struct below; "M20TRAP1" once a
+// dump is complete, written last), 1..16384 SDRAM 0x800000..0xFFFFFF, 16385
+// the end mark.
+#include <string.h>
+#include "ff.h"
+#include "sd.h"
+#include "clock.h"
+
+#define DUMP_NAME     "TRAP.BIN"
+#define DUMP_RAM_BASE M9B_PSRAM_BASE
+#define DUMP_RAM_SIZE 0x800000u
+#define DUMP_SECTORS  (2u + DUMP_RAM_SIZE / 512u)
+#define DUMP_CLOCK    (*(volatile uint32_t *)(M9B_TIMING + 0xCu))   // CLOCK_HZ
+
+struct trap_dump_header {      // 512 bytes, little-endian words
+    char     magic[8];         // "M20TRAP1"
+    uint32_t header_size;      // 512
+    uint32_t ram_base, ram_size;
+    uint32_t mcause, mepc, mtval, insn, mstatus;
+    uint32_t clock, clock_hz;  // CLOCK_CNT at the trap, its rate
+    uint32_t fcsr;
+    uint32_t x[32];            // x[2]: the trapping sp
+    uint32_t f[32];            // float registers' bits (0 without F)
+    uint32_t reserved[19];
+    char     note[128];        // trap.c's build time
+};
+_Static_assert(sizeof(struct trap_dump_header) == 512, "trap dump header");
+
+static union { struct trap_dump_header h; uint8_t b[512]; } dump_sec;
+static FATFS dump_fs;
+static FIL dump_fil;
+static int dump_started;
+extern int disk_from_flash(void);
+
+static void trap_dump(uint32_t cause, uint32_t epc, uint32_t addr, uint32_t insn,
+                      const uint32_t *regs, const uint32_t *fregs, uint32_t fcsr) {
+    if (dump_started) {   // a trap while dumping: give up
+        printf("trap dump: trapped again while dumping\n");
+        return;
+    }
+    dump_started = 1;
+    uint32_t t_trap = DUMP_CLOCK, mstatus;
+    asm volatile("csrr %0, mstatus" : "=r"(mstatus));
+    if (disk_from_flash()) { printf("trap dump: no SD card in use\n"); return; }
+    // The card from scratch: the trap may have come mid-transfer
+    sd_info_t info;
+    if (sd_init(&info) != 0) { printf("trap dump: the SD card doesn't answer\n"); return; }
+    if (f_mount(&dump_fs, "", 1) != FR_OK) { printf("trap dump: can't mount the card\n"); return; }
+    if (f_open(&dump_fil, DUMP_NAME, FA_READ) != FR_OK) {
+        printf("trap dump: no " DUMP_NAME " on the card (tools/sdput/sdput.py alloc)\n");
+        return;
+    }
+    if (f_size(&dump_fil) != (FSIZE_t)DUMP_SECTORS * 512u || dump_fil.obj.sclust < 2u) {
+        printf("trap dump: " DUMP_NAME " has the wrong size\n");
+        return;
+    }
+    uint32_t lba = (uint32_t)dump_fs.database + (uint32_t)dump_fs.csize * (dump_fil.obj.sclust - 2u);
+    f_close(&dump_fil);
+    if (sd_read(lba + DUMP_SECTORS - 1u, dump_sec.b, 1) || memcmp(dump_sec.b, "M20TRAPE", 8) ||
+        sd_read(lba, dump_sec.b, 1) || memcmp(dump_sec.b, "M20TRAP", 7)) {
+        printf("trap dump: " DUMP_NAME "'s marks are missing (not contiguous?): nothing written\n");
+        return;
+    }
+    printf("trap dump: writing SDRAM to " DUMP_NAME "...\n");
+    uint32_t t0 = DUMP_CLOCK;
+    // Marked incomplete first, the header last
+    memcpy(dump_sec.h.magic, "M20TRAP0", 8);
+    if (sd_write(lba, dump_sec.b, 1)) { printf("trap dump: write failed\n"); return; }
+    for (uint32_t off = 0; off < DUMP_RAM_SIZE; off += 64u * 512u)
+        if (sd_write(lba + 1u + off / 512u, (const uint8_t *)(uintptr_t)(DUMP_RAM_BASE + off), 64)) {
+            printf("trap dump: write failed at %08lx\n", (unsigned long)(DUMP_RAM_BASE + off));
+            return;
+        }
+    memset(dump_sec.b, 0, sizeof dump_sec.b);
+    struct trap_dump_header *h = &dump_sec.h;
+    memcpy(h->magic, "M20TRAP1", 8);
+    h->header_size = 512;
+    h->ram_base = DUMP_RAM_BASE;
+    h->ram_size = DUMP_RAM_SIZE;
+    h->mcause = cause;
+    h->mepc = epc;
+    h->mtval = addr;
+    h->insn = insn;
+    h->mstatus = mstatus;
+    h->clock = t_trap;
+    h->clock_hz = CLOCK_HZ;
+    h->fcsr = fcsr;
+    for (int i = 1; i < 32; i++) h->x[i] = regs[i];
+    for (int i = 0; i < 32; i++) h->f[i] = fregs[i];
+    strcpy(h->note, "trap.c built " __DATE__ " " __TIME__);
+    if (sd_write(lba, dump_sec.b, 1)) { printf("trap dump: header write failed\n"); return; }
+    printf("trap dump: done, %lu ms (tools/trapdump.py)\n",
+           (unsigned long)((DUMP_CLOCK - t0) / CLOCK_PER_MS));
+}
+
 void trap_handler(uint32_t *regs) {
     uint32_t cause, epc, addr;
     m9b_irq_regs = regs;
@@ -140,6 +242,13 @@ void trap_handler(uint32_t *regs) {
         p[3] = (uint8_t)(v >> 24);
 #endif
     } else {
+        // (the float registers first, before anything here can use them)
+        static uint32_t fregs[32];
+        uint32_t fcsr = 0;
+#ifdef __riscv_flen
+        for (uint32_t i = 0; i < 32u; i++) fregs[i] = get_freg(i);
+        asm volatile("csrr %0, fcsr" : "=r"(fcsr));
+#endif
         printf("\n*** trap: mcause %08lx mepc %08lx mtval %08lx insn %08lx ra %08lx sp %08lx\n",
                (unsigned long)cause, (unsigned long)epc, (unsigned long)addr, (unsigned long)insn,
                (unsigned long)regs[1], (unsigned long)((uintptr_t)regs + 128u));
@@ -150,6 +259,7 @@ void trap_handler(uint32_t *regs) {
         if (s0 >= 0x800040u && s0 < 0xFFFF80u)
             for (int i = -16; i < 32; i++)
                 printf("%08lx%s", (unsigned long)((volatile uint32_t *)(uintptr_t)s0)[i], (i & 7) == 7 ? "\n" : " ");
+        trap_dump(cause, epc, addr, insn, regs, fregs, fcsr);
         for (;;) {
         }
     }
