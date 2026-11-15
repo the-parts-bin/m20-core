@@ -44,6 +44,13 @@
 //                   once (else after 3 s of silence: a new sdput.py in
 //                   between found the board deaf to the reset string)
 //     0xFFF8 DELETE path: removes a file (or an empty directory)
+//     0xFFF9 ALLOC  size (4), path: a contiguous file of size bytes (a
+//                   multiple of 512), "M20TRAP0" at the start of its first
+//                   sector and "M20TRAPE" of its last: the trap dump file
+//                   (runtime/trap.c writes its sectors directly)
+//     0xFFFA READ   offset (4), length (4), path -> 'K', the length bytes
+//                   raw, then their checksum (8 hex digits) and '\n'; or
+//                   'E' and a line
 #include <stdint.h>
 #include <string.h>
 
@@ -232,6 +239,54 @@ static int file_sum(const char *path, uint32_t *sum_out) {
     return 0;
 }
 
+static void alloc_file(uint32_t size, const char *path) {
+    static uint8_t sec[512] __attribute__((aligned(4)));
+    if (size < 1024u || (size & 511u)) { raw_puts("Esize\n"); return; }
+    FRESULT r = f_open(&file, path, FA_CREATE_ALWAYS | FA_WRITE);
+    if (r != FR_OK) { fail("open", r); return; }
+    r = f_expand(&file, size, 1);
+    UINT done = 0;
+    if (r == FR_OK) {
+        memset(sec, 0, sizeof sec);
+        memcpy(sec, "M20TRAPE", 8);
+        r = f_lseek(&file, size - 512u);
+        if (r == FR_OK) r = f_write(&file, sec, 512, &done);
+    }
+    if (r == FR_OK && done == 512u) {
+        memcpy(sec, "M20TRAP0", 8);
+        r = f_lseek(&file, 0);
+        if (r == FR_OK) r = f_write(&file, sec, 512, &done);
+    }
+    FRESULT rc = f_close(&file);
+    if (r != FR_OK || done != 512u) { fail("expand", r); return; }
+    if (rc != FR_OK) { fail("close", rc); return; }
+    put('K');
+}
+
+static void read_range(uint32_t offset, uint32_t length, const char *path) {
+    FRESULT r = f_open(&file, path, FA_READ);
+    if (r == FR_OK && (offset > f_size(&file) || length > f_size(&file) - offset)) r = FR_INVALID_PARAMETER;
+    if (r == FR_OK) r = f_lseek(&file, offset);
+    if (r != FR_OK) { f_close(&file); fail("read", r); return; }
+    put('K');
+    uint32_t a = 1, s = 0, sum = a ^ (s << 16) ^ (s >> 16);
+    int bad = 0;
+    for (uint32_t left = length; left;) {
+        UINT got = 0;
+        uint32_t n = left < sizeof(window) ? left : sizeof(window);
+        if (f_read(&file, window, n, &got) != FR_OK || got != n) {
+            for (uint32_t i = got; i < n; i++) window[i] = 0;   // (the length is promised)
+            bad = 1;
+        }
+        sum = checksum_add(&a, &s, window, n);
+        for (uint32_t i = 0; i < n; i++) put((char)window[i]);
+        left -= n;
+    }
+    f_close(&file);
+    hex(bad ? ~sum : sum, 8);   // a failed read: a checksum that can't match
+    put('\n');
+}
+
 static void close_and_check(void) {
     if (!file_open) { raw_puts("Eno file\n"); return; }
     file_open = 0;
@@ -340,6 +395,14 @@ int main(void) {
             r = f_unlink((char *)frame_buf);
             if (r != FR_OK) fail("unlink", r);
             else put('K');
+        } else if (b == 0xFFF9 && len > 4) {                // ALLOC
+            alloc_file((uint32_t)frame_buf[0] | (uint32_t)frame_buf[1] << 8 | (uint32_t)frame_buf[2] << 16 |
+                       (uint32_t)frame_buf[3] << 24, (char *)frame_buf + 4);
+        } else if (b == 0xFFFA && len > 8) {                // READ
+            const uint8_t *f = frame_buf;
+            read_range((uint32_t)f[0] | (uint32_t)f[1] << 8 | (uint32_t)f[2] << 16 | (uint32_t)f[3] << 24,
+                       (uint32_t)f[4] | (uint32_t)f[5] << 8 | (uint32_t)f[6] << 16 | (uint32_t)f[7] << 24,
+                       (char *)f + 8);
         } else if (b < 0xFFF0) {                            // file data: in its window slot
             uint32_t i = (uint32_t)b - next_block;
             window_len[i] = (uint16_t)len;

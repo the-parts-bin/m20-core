@@ -14,6 +14,11 @@ Usage: sdput.py sync DIR [--dry-run] [--keep PATH ...]
        sdput.py ls [DIR]                    list a directory (default: root)
        sdput.py rm REMOTE [...]             delete files (or empty directories)
        sdput.py rawtest                     write test on the card's last sector
+       sdput.py alloc [REMOTE [BYTES]]      a contiguous file, marked for
+                                            runtime/trap.c's dumps (default
+                                            TRAP.BIN, 8 MB + 1 KB)
+       sdput.py get REMOTE LOCAL [--offset N] [--length N]
+                                            copy a file (or part) to the PC
 Options: --port DEVICE, --baud 921600 (the transfer rate), --no-load (sdput
 is already running on the board), --to DIR (put: copy into DIR, a card's
 file tree on the PC, instead of the board; ../../../sdcard uses this)
@@ -40,7 +45,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import run  # noqa: E402  (the loader's helpers: rate switching, reading)
 
-OPEN, CLOSE, RAWTEST, LIST, COMMIT, SUM, TIME, QUIT, DELETE = range(0xFFF0, 0xFFF9)
+OPEN, CLOSE, RAWTEST, LIST, COMMIT, SUM, TIME, QUIT, DELETE, ALLOC, READ = range(0xFFF0, 0xFFFB)
+DUMP_BYTES = (2 + 0x800000 // 512) * 512   # runtime/trap.c: header, 8 MB of SDRAM, end mark
 BLOCK = 2048
 WINDOW = 64            # blocks per window (sdput.c)
 KEEP = ["U7/exult.cfg"]   # rewritten by the game: only sent when missing
@@ -219,6 +225,51 @@ def put_file(fd, local, remote):
           "verified", file=sys.stderr)
 
 
+def read_exact(fd, n, timeout):
+    """n bytes, or what came before timeout seconds of silence."""
+    buf = bytearray()
+    while len(buf) < n:
+        r, _, _ = select.select([fd], [], [], timeout)
+        if not r:
+            break
+        buf += os.read(fd, min(65536, n - len(buf)))
+    return bytes(buf)
+
+
+def get_file(fd, remote, local, offset, length):
+    """Copies length bytes of remote from offset (READ) in 16 KB pieces, each
+    checked against the board's checksum and asked for again if it fails
+    (the BL616 bridge drops bytes from long streams: a 1 MB piece at 921600
+    baud came 1535 bytes short)."""
+    if length is None:
+        name = remote.rsplit("/", 1)[-1].lower()
+        e = (list_dir(fd, remote.rsplit("/", 1)[0] if "/" in remote else "/") or {}).get(name)
+        if e is None or e[0]:
+            sys.exit(f"{remote}: no such file")
+        length = e[1] - offset
+    out = bytearray()
+    t0 = time.time()
+    while len(out) < length:
+        n = min(16 << 10, length - len(out))
+        for attempt in range(8):
+            c, rest = command(fd, READ, struct.pack("<II", offset + len(out), n) + remote.encode())
+            if c != "K":
+                sys.exit(f"{remote}: " + reply_line(fd, rest, 2))
+            data = rest + read_exact(fd, n + 9 - len(rest), 1.0)
+            piece, tail = data[:n], data[n:n + 9]
+            if len(piece) == n and tail == f"{digest(*checksum(piece)):08x}\n".encode():
+                break
+            time.sleep(0.2)
+            termios.tcflush(fd, termios.TCIFLUSH)
+        else:
+            sys.exit(f"{remote}: bytes {offset + len(out)}..: no good copy after 8 tries")
+        out += piece
+        print(f"\r  {remote}: {len(out) // 1024} / {length // 1024} KB, "
+              f"{len(out) / (time.time() - t0) / 1024:.0f} KB/s", end="", file=sys.stderr, flush=True)
+    open(local, "wb").write(out)
+    print(f"\r  {remote}: {length} bytes to {local} in {time.time() - t0:.1f} s, verified", file=sys.stderr)
+
+
 def sync(fd, root, keep, dry_run):
     """Sends what in root is missing on the card or differs (sync, above)."""
     keep = {k.lower() for k in KEEP + keep}
@@ -262,7 +313,7 @@ def sync(fd, root, keep, dry_run):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["sync", "put", "ls", "rm", "rawtest"])
+    ap.add_argument("cmd", choices=["sync", "put", "ls", "rm", "rawtest", "alloc", "get"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--port", default=None)
     ap.add_argument("--baud", type=int, default=921600, choices=[r for r, _ in run.RATES])
@@ -270,7 +321,11 @@ def main():
     ap.add_argument("--to", metavar="DIR")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--keep", action="append", default=[], metavar="PATH")
+    ap.add_argument("--offset", type=int, default=0)
+    ap.add_argument("--length", type=int, default=None)
     a = ap.parse_args()
+    if a.cmd == "get" and len(a.args) != 2:
+        sys.exit("get needs REMOTE LOCAL")
     if a.cmd == "put" and (not a.args or len(a.args) % 2):
         sys.exit("put needs LOCAL REMOTE pairs")
     if a.cmd == "rm" and not a.args:
@@ -329,6 +384,15 @@ def main():
                 print(f"  {remote} deleted", file=sys.stderr)
         elif a.cmd == "sync":
             sync(fd, a.args[0], a.keep, a.dry_run)
+        elif a.cmd == "alloc":
+            remote = a.args[0] if a.args else "TRAP.BIN"
+            size = int(a.args[1]) if len(a.args) > 1 else DUMP_BYTES
+            c, rest = command(fd, ALLOC, struct.pack("<I", size) + remote.encode(), timeout=120.0)
+            if c != "K":
+                sys.exit(f"alloc {remote}: {reply_line(fd, rest, 2)}")
+            print(f"  {remote}: {size} bytes, contiguous, marked", file=sys.stderr)
+        elif a.cmd == "get":
+            get_file(fd, a.args[0], a.args[1], a.offset, a.length)
         else:
             for local, remote in zip(a.args[0::2], a.args[1::2]):
                 put_file(fd, local, remote)
