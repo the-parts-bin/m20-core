@@ -11,7 +11,13 @@
 //    every fourth step of the IODELAYs' range (about 18 ps a step: the
 //    data later, so the sample earlier in it), a 7 KB pattern is written,
 //    flushed from the data cache, and read back; the middle of the longest
-//    passing run is kept. The map goes out on the UART, a line per point:
+//    passing run is kept. When that run is a whole point (the eye is wider
+//    than the IODELAY's range), its middle says nothing, so the eye's centre
+//    comes from the neighbours instead: the data changes between d1 (where
+//    the point half a cycle earlier stops passing) and d2 (where the one
+//    half a cycle later starts) after each edge, so the eye sampled half way
+//    is centred at delay (d1 + d2) / 2, whatever the period or step size.
+//    The map goes out on the UART, a line per point:
 //      sdram: +1.0 .........#######################   (# pass, a < 16
 //                                          words wrong, b < 256)
 //      sdram: read +1.0, delay 76 (window 92 steps)
@@ -136,10 +142,12 @@ static uint32_t sdram_test(uint32_t seed) {
 
 static void sdram_sweep(void) {
     uint32_t best_p = 2, best_c = 0, best_n = 0;   // (none passing: the old default, +1.0)
+    uint8_t lead[POINTS], trail[POINTS];   // passing columns from the first; the last run's start
     for (uint32_t p = 0; p < POINTS; p++) {
         uint32_t cfg = sdram_config(p);
         char map[COLS];
         uint32_t run = 0;
+        lead[p] = 0;
         for (uint32_t c = 0; c < COLS; c++) {
             if (c) delay_steps(cfg, 4);
             uint32_t seed = 0x1234567u + 0x9E3779B9u * (p * COLS + c);
@@ -147,12 +155,14 @@ static void sdram_sweep(void) {
             // # all good; a fewer than 16 words wrong, b fewer than 256, . more
             map[c] = e == 0 ? '#' : e < 16u ? 'a' : e < 256u ? 'b' : '.';
             run = e == 0 ? run + 1 : 0;
+            if (run == c + 1u) lead[p] = (uint8_t)run;
             if (run > best_n) {
                 best_n = run;
                 best_p = p;
                 best_c = c + 1 - run;
             }
         }
+        trail[p] = (uint8_t)(COLS - run);
         puts_("sdram: +");
         putdec(p >> 1);
         puts_(p & 1u ? ".5 " : ".0 ");
@@ -160,6 +170,12 @@ static void sdram_sweep(void) {
         putc_('\n');
     }
     uint32_t mid = 4u * (best_c + best_n / 2u);   // (steps)
+    // A whole point passing: centred between its neighbours' edges, each
+    // half way between a passing and a failing column (steps 4 * k - 2).
+    if (best_n == COLS && best_p > 0 && best_p + 1u < POINTS) {
+        uint32_t a = lead[best_p - 1u], b = trail[best_p + 1u];
+        if (a > 0 && a < COLS && b > 0 && b < COLS) mid = (4u * a - 2u + 4u * b - 2u) / 2u;
+    }
     uint32_t cfg = sdram_config(best_p);
     delay_steps(cfg, mid);
     if (!best_n) puts_("sdram: no working read capture, trying anyway\n");
