@@ -637,6 +637,7 @@ module soc #(
   reg  [1:0] sdram_rd_extra;
   reg        sdram_rd_fall;
   reg  [2:0] sdram_dly;      // {value, down, dynamic}: the read data's IODELAYs
+  reg        sdram_align_off, sdram_align_sel;   // (bits 9, 10; 0 = aligned, the first phase)
   reg        sdram_reinit;
   wire       sdram_init_done;
   assign sdram_ready = sdram_init_done;
@@ -646,14 +647,19 @@ module soc #(
       sdram_rd_extra <= 2'd1;
       sdram_rd_fall  <= 1'b0;
       sdram_dly      <= 3'd0;
+      sdram_align_off <= 1'b0;
+      sdram_align_sel <= 1'b0;
     end else if (is_sdram && mem_write) begin
+      sdram_align_off <= mem_wdata[9];
+      sdram_align_sel <= mem_wdata[10];
       sdram_rd_extra <= mem_wdata[5:4];
       sdram_rd_fall  <= mem_wdata[6];
       sdram_reinit   <= mem_wdata[8];
       sdram_dly      <= mem_wdata[18:16];
     end
   end
-  wire [31:0] sdram_rdata = {15'd0, sdram_init_done, 9'd0, sdram_rd_fall, sdram_rd_extra, 4'd0};
+  wire [31:0] sdram_rdata = {15'd0, sdram_init_done, 5'd0, sdram_align_sel, sdram_align_off, 2'd0,
+                             sdram_rd_fall, sdram_rd_extra, 4'd0};
 
   // -------------------------------------------------------------------
   // Video/audio control registers (cpu_clk domain) and their crossings
@@ -913,6 +919,7 @@ module soc #(
     .rd_extra(sdram_rd_extra),
     .rd_fall(sdram_rd_fall),
     .dly_dyn(sdram_dly[0]), .dly_down(sdram_dly[1]), .dly_value(sdram_dly[2]),
+    .align_off(sdram_align_off), .align_sel(sdram_align_sel),
     .reinit(sdram_reinit),
     .init_done(sdram_init_done),
 

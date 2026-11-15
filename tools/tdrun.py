@@ -17,7 +17,9 @@ tdrun.py BIN LOG [--prof OUT | --perf OUT] [--shot SECS:OUT.png ...]
   --prof-after SECS  with --prof and no timedemo: save the profile this
                long after the start
   --max SECS   give up after this long; without a timedemo that's the
-               normal end, when nothing went wrong"""
+               normal end, when nothing went wrong
+TDRUN_SILENCE=SECS (environment): how long without output counts as a hang
+               (default 60; games that print nothing need more)"""
 import argparse
 import os
 import subprocess
@@ -30,7 +32,7 @@ import m9bctl   # noqa: E402
 import run      # noqa: E402
 
 DEMO = "Playing demo"
-SILENCE = 60
+SILENCE = int(os.environ.get("TDRUN_SILENCE", "60"))
 ap = argparse.ArgumentParser()
 ap.add_argument("bin")
 ap.add_argument("log")
