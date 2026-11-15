@@ -420,8 +420,10 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
   reg  [8:0]  t_scale;
   reg         t_lit;
   // (the line's index hashed with the tag's low bits: a 256-wide texture's
-  // rows 8 apart don't all share a line)
-  wire [TB-1:0] t_idx = t_addr[TB+5:6] ^ t_addr[2*TB+5:TB+6];
+  // rows 8 apart don't all share a line; registered with t_addr, so the tag
+  // check into the stall starts at a register)
+  reg  [TB-1:0] t_idx;
+  wire [22:0] t_addr_n = tex_base + {cp_tex[22:0]};
   wire        t_hit = tag_ok[t_idx] && tag[t_idx] == t_addr[22:TB+6];
   // The z cache's tags (LUT RAM), valid and dirty lines; its hit at T
   localparam ZN = 1 << ZB;
@@ -538,7 +540,8 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
       dfz_z <= zw_z;
       if (!hold_t) t_valid <= cp_valid;
       if (cp_valid && !hold_t) begin
-        t_addr <= tex_base + {cp_tex[22:0]};
+        t_addr <= t_addr_n;
+        t_idx <= t_addr_n[TB+5:6] ^ t_addr_n[2*TB+5:TB+6];
         t_z <= cp_z;
         t_scale <= cp_scale;
         t_lit <= lit;
