@@ -12,6 +12,7 @@ else the board's own BL702 (its second interface; the first is JTAG).
 import argparse
 import glob
 import os
+import re
 import select
 import struct
 import sys
@@ -22,12 +23,15 @@ import tty
 SPEEDS = {115200: termios.B115200, 230400: termios.B230400, 460800: termios.B460800, 921600: termios.B921600,
           1000000: termios.B1000000, 1500000: termios.B1500000, 3000000: termios.B3000000}
 # Transfer rates to try, fastest first, with the board's divider: its UART
-# counts CPU clock cycles (54 MHz, firmware/clock.h), rounded.
-CPU_HZ = 54_000_000
-# (The loader takes the divider as one byte: at 54 MHz, 115200's 469 doesn't
-# fit, so 230400 is the slowest transfer rate.)
+# counts CPU clock cycles (CLOCK_HZ in firmware/clock.h), rounded.
+def _clock_hz():
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "firmware", "clock.h")) as f:
+        return int(re.search(r"#define\s+CLOCK_HZ\s+(\d+)", f.read()).group(1))
+CPU_HZ = _clock_hz()
+# (The loader takes the divider as one byte: 115200's doesn't fit, nor at
+# 60 MHz 230400's: the rates whose divider does.)
 RATES = [(b, (CPU_HZ + b // 2) // b) for b in (3000000, 1500000, 1000000, 921600, 460800, 230400)]
-assert all(div < 256 for _, div in RATES)
+RATES = [(b, d) for b, d in RATES if d < 256]
 
 
 def default_port():

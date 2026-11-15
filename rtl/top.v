@@ -4,9 +4,9 @@
 // 1280x720 60 Hz: pll_hdmi makes the 371.25 MHz TMDS bit clock from the
 // MS5351's 74.25 MHz (hdmi_ref, pin 10; set once per board, see README),
 // and a CLKDIV /5 of it the 74.25 MHz pixel clock. pll_main makes
-// system_clk from the 27 MHz oscillator (108 MHz: the SDRAM controller and
+// system_clk from the 27 MHz oscillator (120 MHz: the SDRAM controller and
 // the SDRAM's clock pin, the same net, no phase shift; the CPU at half of
-// it); the USB core's 12 MHz is system_clk / 9.
+// it); the USB core's 12 MHz is system_clk / 10.
 
 `include "soc.v"
 
@@ -62,11 +62,11 @@ module top (
   // Clock / reset
   // -------------------------------------------------------------------
 
-  wire system_clk;      // 108 MHz  (SDRAM controller)
-  wire usb_clk;         // 12 MHz   (USB HID host core: system_clk / 9)
+  wire system_clk;      // 120 MHz  (SDRAM controller)
+  wire usb_clk;         // 12 MHz   (USB HID host core: system_clk / 10)
   wire hdmi_bit_clk;    // 371.25 MHz  (TMDS, DDR 10:1)
   wire pixel_clk;       // 74.25 MHz   (hdmi_bit_clk / 5: video, audio)
-  wire cpu_clk;         // 54 MHz   (system_clk / 2: CPU, I/O)
+  wire cpu_clk;         // 60 MHz   (system_clk / 2: CPU, I/O)
   wire hdmi_pixel_clk = pixel_clk;
   wire pll_lock;
   wire sdram_ready;
@@ -82,14 +82,14 @@ module top (
   assign O_sdram_clk = system_clk;   // one clock: see sdram_ctrl.v
 
   // The USB core needs 12 MHz (8 clocks per low-speed bit, within 1.5%):
-  // system_clk / 9 from a counter, high for 4 cycles of 9. (A clock from
+  // system_clk / 10 from a counter, high for 5 cycles of 10. (A clock from
   // logic, its own group in top.sdc; the core only meets the rest of the
   // design through the synchronizers in usb_port.v.)
   reg [3:0] usb_cnt = 4'd0;
   reg       usb_clk_r = 1'b0;
   always @(posedge system_clk) begin
-    usb_cnt   <= usb_cnt == 4'd8 ? 4'd0 : usb_cnt + 4'd1;
-    usb_clk_r <= usb_cnt < 4'd4;
+    usb_cnt   <= usb_cnt == 4'd9 ? 4'd0 : usb_cnt + 4'd1;
+    usb_clk_r <= usb_cnt < 4'd5;
   end
   assign usb_clk = usb_clk_r;
 
