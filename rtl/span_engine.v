@@ -31,7 +31,8 @@
 // {palette bank[28], lit[27], lh[26:22], lw[21:17], the lightmap's 64-byte
 // line[16:0]} (taken as register writes), 11 EDGE (the edge walk, below).
 // LIT_B with lit set loads the lightmap (lw x lh bytes) into block RAM
-// first.
+// first. tw_log2 15: a texture of any width, its rows tex_w (register 2)
+// apart, s not wrapped (Quake's alias skins, as they are).
 //
 // The edge walk: EDGE's rows become spans in the engine (a face's rows
 // without a command each). It takes the words its header flags, then

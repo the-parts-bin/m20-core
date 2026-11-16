@@ -255,6 +255,10 @@ is the reference: the C model the RTL is checked against bit for bit
   tiles after another; sizes of at least 8), so that a texel cache line
   holds a square of texels whichever way the span crosses the texture.
   LIT_B's bit 28 picks the palette bank (TRX: the faces under water).
+  LIT_A's tw_log2 15 takes a texture of any width instead, its rows
+  `tex_w` apart (register 2) and s not wrapped: Quake's model skins as
+  they are (padding them to power-of-two rows cost 0.7 MB, which pushed
+  models out of Quake's cache).
 - **Edges:** sub-command EDGE (11) has the engine make a face's rows
   itself: a header `{L[29], R[28], clip[27], y0[17:9], y1[8:0]}`, then the
   words it flags (the window `{right[25:16], left[9:0]}`; the left edge's

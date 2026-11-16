@@ -298,6 +298,11 @@ module span_core (
   wire [23:0] til_tex = ({11'd0, ly[15:3]} << (tw_log2 + 4'd3)) | ({11'd0, lx[15:3]} << 6) |
                         {18'd0, ly[2:0], lx[2:0]};
   wire [23:0] lit_tex = tiled ? til_tex : lin_tex;
+  // tw_log2 15: any width, rows tex_w apart and no wrap across them (an
+  // alias model's skin), through the unlit offset's multiplier
+  wire        lit_stride = tw_log2 == 4'd15;
+  wire [15:0] ax = lit ? lx_sum : px_s[31:16];
+  wire [15:0] ay = lit ? ly : px_t[31:16];
   wire [17:0] l_inv = 18'd65536 - px_l;
   // (>> 16 rounded toward 0: floor, plus 1 when negative with bits below)
   wire signed [31:0] ps_tz = ps[47:16] + {31'd0, ps[49] && ps[15:0] != 16'd0};
@@ -312,7 +317,7 @@ module span_core (
     // The pixel stepper
     if (px_act && pix_go) begin
       pix_valid <= 1'b1;
-      pix_tex <= lit ? lit_tex : px_s[31:16] + px_t[31:16] * {12'd0, tex_w};
+      pix_tex <= lit && !lit_stride ? lit_tex : ax + ay * {12'd0, tex_w};
       pix_scale <= px_l[17] ? 9'd256 : l_inv[16:8];   // (span_core.h, sc_scale)
       pix_z <= px_z[31:16];
       pix_last <= px_final && px_left == 5'd1;
