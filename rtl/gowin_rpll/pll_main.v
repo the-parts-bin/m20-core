@@ -1,7 +1,7 @@
 // pll_main for the GW2AR-18 (Tang Nano 20K), written by hand from Gowin's
 // rPLL template (UG286):
 //
-//   clkout  = 27 * 4 = 108 MHz (VCO 864 MHz): system_clk, the SDRAM
+//   clkout  = 27 * 40 / 9 = 120 MHz (VCO 960 MHz): system_clk, the SDRAM
 //             controller (and the CPU through a CLKDIV /2 in top.v)
 //   clkoutp = the same 108 MHz, phase-shifted: the SDRAM's clock pin. The
 //             phase comes from the psda input (22.5 degree steps, 8 =
@@ -46,9 +46,9 @@ rPLL rpll_inst (
 
 defparam rpll_inst.FCLKIN = "27";
 defparam rpll_inst.DYN_IDIV_SEL = "false";
-defparam rpll_inst.IDIV_SEL = 0;
+defparam rpll_inst.IDIV_SEL = 8;
 defparam rpll_inst.DYN_FBDIV_SEL = "false";
-defparam rpll_inst.FBDIV_SEL = 3;
+defparam rpll_inst.FBDIV_SEL = 39;
 defparam rpll_inst.DYN_ODIV_SEL = "false";
 defparam rpll_inst.ODIV_SEL = 8;
 defparam rpll_inst.PSDA_SEL = "1000";

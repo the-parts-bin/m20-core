@@ -1,16 +1,16 @@
 create_clock -name clk_osc -period 37.037 -waveform {0 18.518} [get_ports {ext_clk}]
 
-// pll_main (see top.v): system_clk = 27 * 4 = 108 MHz (SDRAM controller),
-// the same net for the SDRAM's clock pin; system_clk / 9 = 12 MHz for
+// pll_main (see top.v): system_clk = 27 * 40 / 9 = 120 MHz (SDRAM controller),
+// the same net for the SDRAM's clock pin; system_clk / 10 = 12 MHz for
 // the USB core, from a counter (a clock of its own, below). pll_hdmi:
 // hdmi_bit_clk = 74.25 * 5 = 371.25 MHz (hdmi_ref, the MS5351), and the pixel clock = hdmi_bit_clk / 5
 // through a CLKDIV.
-create_generated_clock -name clk_sys -source [get_ports {ext_clk}] -master_clock clk_osc -multiply_by 4 [get_pins {pll_main_instance/rpll_inst/CLKOUT}]
+create_generated_clock -name clk_sys -source [get_ports {ext_clk}] -master_clock clk_osc -multiply_by 42 -divide_by 9 [get_pins {pll_main_instance/rpll_inst/CLKOUT}]
 // CPU: system_clk / 2 through a CLKDIV, in the same group as the
 // controller: the bridge between the CPU and the controller is synchronous
-// and timed (54 <-> 108 MHz paths get one 108 MHz period).
+// and timed (60 <-> 120 MHz paths get one 120 MHz period).
 create_generated_clock -name clk_cpu -source [get_pins {pll_main_instance/rpll_inst/CLKOUT}] -master_clock clk_sys -divide_by 2 [get_pins {cpu_div/CLKOUT}]
-// The USB core's 12 MHz: system_clk / 9 from a counter in top.v (the
+// The USB core's 12 MHz: system_clk / 10 from a counter in top.v (the
 // register's output net, as the timing report names it). (Only with the
 // USB host, soc.v's M20_USB: the net is swept without it.)
 create_clock -name clk_usb -period 83.333 [get_nets {usb_clk_r}]

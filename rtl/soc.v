@@ -23,7 +23,7 @@
 //       0x410004                : UART_STATUS bit 0 tx busy, bit 1 rx valid,
 //                                 bit 2 rx overrun (write 1 to clear)
 //       0x410008                : UART_DIV    bit period in cpu_clk cycles
-//                                 (54 MHz: 469 = 115200 baud, the reset
+//                                 (60 MHz: 521 = 115200 baud, the reset
 //                                 value; 36: 1.5 M, 18: 3 M)
 //       0x420000   - 0x4217FF   : video RAM (word writes only; see vram.v)
 //       0x430000                : VIDEO_CTRL  bit 0: video enable
@@ -47,7 +47,7 @@
 //                                 pins (else they float); bit 8: busy (read).
 //                                 SCLK/MOSI go to the SD card unless the
 //                                 flash is selected.
-//       0x450008                : SPI_DIV     SCLK = 54 MHz / (2 (div + 1));
+//       0x450008                : SPI_DIV     SCLK = 60 MHz / (2 (div + 1));
 //                                 reset 67, 397 kHz
 //       0x45000C                : SPI_STREAM  read: waits for the transfer,
 //                                 returns its last 32 bits (first byte in
@@ -86,9 +86,9 @@
 //                                 write bit 8: re-run the SDRAM's init
 //                                 sequence; read bit 16: init done
 //
-// Clocks: the CPU and its buses on cpu_clk (54 MHz, system_clk / 2), the
+// Clocks: the CPU and its buses on cpu_clk (60 MHz, system_clk / 2), the
 // video engine on pixel_clk (74.25 MHz, from another PLL: synchronizers in
-// between), the SDRAM controller on system_clk (108 MHz).
+// between), the SDRAM controller on system_clk (120 MHz).
 
 // `define PERF_COUNTERS   // L1 bus counters at 0x470000 (measurement builds)
 
@@ -116,14 +116,14 @@
 `endif
 
 module soc #(
-  // 1: cpu_clk is system_clk divided down, in phase (54 MHz = 108 / 2 on
+  // 1: cpu_clk is system_clk divided down, in phase (60 MHz = 120 / 2 on
   // the m20; 36 = 72 / 2 on the m9b), so the bridge is synchronous; 0: unrelated
   // clocks, with synchronizers (the m9b's first, 27 MHz design). CLOCK_CNT,
   // the UART and SPI dividers count cpu_clk cycles either way (software:
   // firmware/clock.h).
   parameter CPU_SYNC = 1,
   // 1: SPI_DIV bit 8, the SD card's High Speed clock at cpu_clk (see
-  // below). The m9b's 36 MHz; at the m20's 54 MHz it would be over the
+  // below). The m9b's 36 MHz; at the m20's 60 MHz it would be over the
   // card's 50, so it is off.
   parameter SD_FAST = 0
 ) (
@@ -397,7 +397,7 @@ module soc #(
   assign mbus_dat_r = mb_is_psram ? br_dat_r : uf_rdata;
 
   // -------------------------------------------------------------------
-  // CLOCK_CNT (0x44000C): counts cpu_clk cycles (54 MHz).
+  // CLOCK_CNT (0x44000C): counts cpu_clk cycles (60 MHz).
   // -------------------------------------------------------------------
   reg  [31:0] clock_cnt;
   always @(posedge cpu_clk) begin
@@ -469,7 +469,7 @@ module soc #(
     if (~rst_n) begin
       spi_cs  <= 2'b00;
       spi_flash_oe <= 1'b0;
-      spi_div <= 8'd67;   // 397 kHz at 54 MHz
+      spi_div <= 8'd75;   // 395 kHz at 60 MHz
       spi_fast <= 1'b0;
       spi_fast_inv <= 1'b0;
       spi_fast_sample <= 2'd0;
@@ -513,7 +513,7 @@ module soc #(
   assign flash_mosi = spi_flash_oe ? spi_mosi : 1'bz;
   assign sd_cs_n    = ~spi_cs[1];
   // SD High Speed clock (SPI_DIV bit 8; the m9b's, with the 36 MHz CPU
-  // clock; off on the m20, SD_FAST = 0, where it would be 54 MHz):
+  // clock; off on the m20, SD_FAST = 0, where it would be 60 MHz):
   // system_clk is twice cpu_clk and in phase with it, so a system_clk flop
   // can put out one SCLK period per cpu_clk cycle: low in the cycle's first
   // half, high in its second (while the master's bit_on is set). spi_ph
@@ -637,6 +637,7 @@ module soc #(
   reg  [1:0] sdram_rd_extra;
   reg        sdram_rd_fall;
   reg  [2:0] sdram_dly;      // {value, down, dynamic}: the read data's IODELAYs
+  reg        sdram_align_off, sdram_align_sel;   // (bits 9, 10; 0 = aligned, the first phase)
   reg        sdram_reinit;
   wire       sdram_init_done;
   assign sdram_ready = sdram_init_done;
@@ -646,14 +647,19 @@ module soc #(
       sdram_rd_extra <= 2'd1;
       sdram_rd_fall  <= 1'b0;
       sdram_dly      <= 3'd0;
+      sdram_align_off <= 1'b0;
+      sdram_align_sel <= 1'b0;
     end else if (is_sdram && mem_write) begin
+      sdram_align_off <= mem_wdata[9];
+      sdram_align_sel <= mem_wdata[10];
       sdram_rd_extra <= mem_wdata[5:4];
       sdram_rd_fall  <= mem_wdata[6];
       sdram_reinit   <= mem_wdata[8];
       sdram_dly      <= mem_wdata[18:16];
     end
   end
-  wire [31:0] sdram_rdata = {15'd0, sdram_init_done, 9'd0, sdram_rd_fall, sdram_rd_extra, 4'd0};
+  wire [31:0] sdram_rdata = {15'd0, sdram_init_done, 5'd0, sdram_align_sel, sdram_align_off, 2'd0,
+                             sdram_rd_fall, sdram_rd_extra, 4'd0};
 
   // -------------------------------------------------------------------
   // Video/audio control registers (cpu_clk domain) and their crossings
@@ -897,15 +903,15 @@ module soc #(
   end
   assign irq_event_toggle = irq_toggle;
 
-  // 108 MHz (9.26 ns): CAS latency 3 (2 is only rated to about 100 MHz),
-  // tRCD and tRP 18 ns in 2 cycles, tRC / tRFC 60 ns in 7. (162 MHz was
+  // 120 MHz (8.33 ns): CAS latency 3 (2 is only rated to about 100 MHz),
+  // tRCD and tRP 18 ns in 3 cycles, tRC / tRFC 60 ns in 8. (162 MHz was
   // tried: the timing closed, but the SDRAM's data window was too narrow
   // to work reliably, for a few percent of speed.)
   sdram_ctrl #(
     .LINE_SYNC(CPU_SYNC),
-    .CL(3'd3), .T_RCD(2), .T_RP(2), .T_WR(2), .T_RFC(7), .T_MRD(3),
-    .INIT_WAIT(24576),   // 228 us
-    .REF_INT(768)        // 7.1 us
+    .CL(3'd3), .T_RCD(3), .T_RP(3), .T_WR(2), .T_RFC(8), .T_MRD(3),
+    .INIT_WAIT(27300),   // 228 us
+    .REF_INT(850)        // 7.1 us
   ) sdram_instance(
     .system_clk(system_clk),
     .rst_n(rst_n_ctl),
@@ -913,6 +919,7 @@ module soc #(
     .rd_extra(sdram_rd_extra),
     .rd_fall(sdram_rd_fall),
     .dly_dyn(sdram_dly[0]), .dly_down(sdram_dly[1]), .dly_value(sdram_dly[2]),
+    .align_off(sdram_align_off), .align_sel(sdram_align_sel),
     .reinit(sdram_reinit),
     .init_done(sdram_init_done),
 

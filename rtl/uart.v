@@ -6,7 +6,7 @@
 //               (while !tx_busy).
 //   STATUS read: {29'b0, rx_overrun, rx_valid, tx_busy} (overrun: a byte was
 //               dropped because the FIFO was full; cleared by writing 1)
-//   DIV    bit period in clk cycles (54 MHz: reset 469 = 115200 baud,
+//   DIV    bit period in clk cycles (60 MHz: reset 521 = 115200 baud,
 //          0.16% fast; 39 = 921600, 24 = 1.5 Mbaud, 12 = 3 Mbaud)
 //
 // The CPU samples read data in the cycle after its strobe (see soc.v), so a
@@ -145,7 +145,7 @@ module uart (
     if (!rst_n) begin
       tx <= 1'b1;
       tx_left <= 4'd0;
-      div <= 16'd469;   // 115200 baud at 54 MHz (the reset string needs it)
+      div <= 16'd521;   // 115200 baud at 60 MHz (the reset string needs it)
     end else begin
       if (div_wr) div <= div_data;
       if (tx_left == 4'd0) begin

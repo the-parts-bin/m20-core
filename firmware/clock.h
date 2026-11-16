@@ -1,10 +1,10 @@
 // The CPU clock, which CLOCK_CNT (M9B_TIMING + 0xC) counts and the UART and SPI
-// dividers divide: 54 MHz (system_clk / 2, see rtl/top.v). Everything that
+// dividers divide: 60 MHz (system_clk / 2, see rtl/top.v). Everything that
 // times, waits or picks a divider uses these.
 #ifndef CLOCK_H
 #define CLOCK_H
 
-#define CLOCK_HZ      54000000u
+#define CLOCK_HZ      60000000u
 #define CLOCK_PER_MS  (CLOCK_HZ / 1000u)
 #define CLOCK_PER_US  (CLOCK_HZ / 1000000u)
 

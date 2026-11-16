@@ -29,6 +29,8 @@ typedef struct {
     // Lit spans (sc_span_lit): the texture itself, lit per pixel from the
     // surface's lightmap, instead of the surface cache
     int32_t tw_log2, th_log2;   // the texture's size at this mip level: powers of 2
+                                // (tw_log2 15: any width, rows tex_w apart, s not
+                                // wrapped: sc_span_lit)
     int32_t soff, toff;         // the texel of the surface's (0, 0) ((texturemins >> mip) & (size - 1))
     int32_t lshift;             // texels per lightmap sample: 2^lshift (4 - mip)
     int32_t lw;                 // lightmap samples per row ((extents[0] >> 4) + 1)
@@ -210,10 +212,16 @@ static void sc_span_lit(const sc_regs_t *r, int32_t u, int32_t v, int32_t count)
             ls = (int32_t)((pl + (pl < 0 ? 65535 : 0)) >> 16);
         }
         for (int32_t k = 0; k < n; k++, i++) {
-            int32_t x = ((s >> 16) + r->soff) & smask;
             int32_t y = ((t >> 16) + r->toff) & tmask;
-            SC_LPIXEL(i, r->tiled ? sc_tiled(x, y, r->tw_log2) : (y << r->tw_log2) + x,
-                      sc_scale(l), (int16_t)(zpix >> 16));
+            int32_t off;
+            if (r->tw_log2 == 15) {   // rows tex_w apart (16- and 24-bit sums, as the RTL)
+                int32_t x = ((s >> 16) + r->soff) & 0xFFFF;
+                off = (int32_t)(((uint32_t)x + (uint32_t)(y & 0xFFFF) * (uint32_t)r->tex_w) & 0xFFFFFFu);
+            } else {
+                int32_t x = ((s >> 16) + r->soff) & smask;
+                off = r->tiled ? sc_tiled(x, y, r->tw_log2) : (y << r->tw_log2) + x;
+            }
+            SC_LPIXEL(i, off, sc_scale(l), (int16_t)(zpix >> 16));
             s += ss;
             t += ts;
             l += ls;

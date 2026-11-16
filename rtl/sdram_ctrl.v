@@ -51,6 +51,12 @@ module sdram_ctrl #(
   input  wire        dly_dyn,      // the read data's IODELAYs: 0 = no delay;
   input  wire        dly_down,     // 1 = moved a step by each falling edge of
   input  wire        dly_value,    // dly_value (up, or down with dly_down)
+  // Transfers start only on one phase of cpu_clk (system_clk / 2): every
+  // other system_clk edge, from a free-running toggle here (fixed against
+  // cpu_clk once both run; no signal from cpu_clk, whose edges coincide
+  // with these). align_off: start on either; align_sel: the other phase.
+  input  wire        align_off,
+  input  wire        align_sel,
   input  wire        reinit,       // pulse: run the init sequence again
                                    // (after a clock phase change)
   output reg         init_done,
@@ -179,6 +185,8 @@ module sdram_ctrl #(
   wire dma_accept = dma_start && !dma_busy;
 
   reg [11:0] ref_cnt;
+  reg        sph = 1'b0;   // the transfers' start phase (above)
+  always @(posedge system_clk) sph <= ~sph;
   reg       ref_pending;
   reg       reinit_pending;
 
@@ -380,7 +388,7 @@ module sdram_ctrl #(
             cmd <= C_REF;
             wait_cnt <= T_RFC;
             state <= S_WAIT;
-          end else if (p_go) begin
+          end else if (p_go && (align_off || (sph == align_sel))) begin
             // ACTIVE now; the bursts follow from k = T_RCD (T_RCD >= 2, so
             // nothing happens at k = 1).
             cmd <= C_ACT;
