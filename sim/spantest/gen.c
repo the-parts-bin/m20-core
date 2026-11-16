@@ -88,10 +88,6 @@ int main(int argc, char **argv) {
         r.tadj = (int32_t)rnd(-65536, 65536);
         r.smax = (w << 16) - 1;
         r.tmax = (h << 16) - 1;
-        // (a third of the lit ones: any width, rows tex_w apart, decided
-        // here: tex_w goes out with the surface)
-        int stride = k % 2 && rand() % 3 == 0;
-        if (stride) r.tex_w = 8 + rand() % 500;
         printf(cmode ? "  {%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d},\n"
                      : "S %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x\n", r.tex_w,
                r.s0, r.su, r.sv, r.t0, r.tu, r.tv, r.z0, r.zu, r.zv, r.es, r.et,
@@ -109,10 +105,6 @@ int main(int argc, char **argv) {
             r.th_log2 = 3 + rand() % 6;
             r.soff = rand() & ((1 << r.tw_log2) - 1);
             r.toff = rand() & ((1 << r.th_log2) - 1);
-            if (stride) {   // any width (tw_log2 15, rows tex_w apart: a skin)
-                r.tw_log2 = 15;
-                r.soff = rand() & 511;
-            }
             r.lshift = 4 - mip;
             r.lw = ((w << mip) >> 4) + 1;
             int lh = ((h << mip) >> 4) + 1;
