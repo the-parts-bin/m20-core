@@ -29,6 +29,8 @@ typedef struct {
     // Lit spans (sc_span_lit): the texture itself, lit per pixel from the
     // surface's lightmap, instead of the surface cache
     int32_t tw_log2, th_log2;   // the texture's size at this mip level: powers of 2
+                                // (tw_log2 15: any width, rows tex_w apart, s not
+                                // wrapped, never tiled: sc_span_lit)
     int32_t soff, toff;         // the texel of the surface's (0, 0) ((texturemins >> mip) & (size - 1))
     int32_t lshift;             // texels per lightmap sample: 2^lshift (4 - mip)
     int32_t lw;                 // lightmap samples per row ((extents[0] >> 4) + 1)
@@ -83,6 +85,11 @@ static int32_t sc_persp(int32_t v, int32_t izi, int32_t e, int32_t adj, int32_t 
     else if (sh >= 0) s = p >> sh;
     else if (sh > -16) s = p * ((int64_t)1 << -sh);
     else s = p < 0 ? INT32_MIN : INT32_MAX;     // (out of range either way)
+    // saturated at +-2^33 (lo, adj and hi are 32-bit: the same results),
+    // as the hardware does; and so p = -2^48 shifted left by 15, -2^63,
+    // doesn't wrap when adj is negative
+    if (s > ((int64_t)1 << 33)) s = (int64_t)1 << 33;
+    else if (s < -((int64_t)1 << 33)) s = -((int64_t)1 << 33);
     s += adj;
     if (s > hi) s = hi;
     else if (s < lo) s = lo;
@@ -210,10 +217,16 @@ static void sc_span_lit(const sc_regs_t *r, int32_t u, int32_t v, int32_t count)
             ls = (int32_t)((pl + (pl < 0 ? 65535 : 0)) >> 16);
         }
         for (int32_t k = 0; k < n; k++, i++) {
-            int32_t x = ((s >> 16) + r->soff) & smask;
             int32_t y = ((t >> 16) + r->toff) & tmask;
-            SC_LPIXEL(i, r->tiled ? sc_tiled(x, y, r->tw_log2) : (y << r->tw_log2) + x,
-                      sc_scale(l), (int16_t)(zpix >> 16));
+            int32_t off;
+            if (r->tw_log2 == 15) {   // rows tex_w apart (16- and 24-bit sums, as the RTL)
+                int32_t x = ((s >> 16) + r->soff) & 0xFFFF;
+                off = (int32_t)(((uint32_t)x + (uint32_t)(y & 0xFFFF) * (uint32_t)r->tex_w) & 0xFFFFFFu);
+            } else {
+                int32_t x = ((s >> 16) + r->soff) & smask;
+                off = r->tiled ? sc_tiled(x, y, r->tw_log2) : (y << r->tw_log2) + x;
+            }
+            SC_LPIXEL(i, off, sc_scale(l), (int16_t)(zpix >> 16));
             s += ss;
             t += ts;
             l += ls;

@@ -15,6 +15,7 @@ vram_init?.hex
 *.vvp
 fw_sd/build/
 span_vectors.txt
+persp_vectors.txt
 spantest/build/
 fw_span/spans.h
 fw_span/firmware.*

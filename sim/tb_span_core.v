@@ -22,6 +22,7 @@ module tb;
   wire       [8:0]  pix_scale;
   wire       [15:0] pix_z;
   reg               lit = 1'b0;
+  reg               tiled = 1'b0;
   reg        [3:0]  tw_log2, th_log2;
   reg        [8:0]  soff, toff;
   reg        [2:0]  lshift;
@@ -43,7 +44,7 @@ module tb;
     .clk(clk), .rst(rst),
     .tex_w(tex_w), .es(es), .et(et),
     .rf_a1(rf_a1), .rf_a2(rf_a2), .rf_q1(rf[rf_a1]), .rf_q2(rf[rf_a2]), .zu(zu),
-    .lit(lit), .tiled(1'b0), .tw_log2(tw_log2), .th_log2(th_log2), .soff(soff), .toff(toff),
+    .lit(lit), .tiled(tiled), .tw_log2(tw_log2), .th_log2(th_log2), .soff(soff), .toff(toff),
     .lshift(lshift), .lw(lw), .lm_k(lm_k), .lm_q(lm_q),
     .span_valid(span_valid), .span_u(span_u), .span_v(span_v), .span_count(span_count),
     .span_ready(span_ready),
@@ -90,7 +91,7 @@ module tb;
       end else if (tag == "L") begin
         for (i = 0; i < 8; i = i + 1) r = $fscanf(fd, " %h", lv[i]);
         @(posedge clk);
-        lit <= lv[0]; tw_log2 <= lv[1]; th_log2 <= lv[2]; soff <= lv[3]; toff <= lv[4];
+        lit <= lv[0][0]; tiled <= lv[0][1]; tw_log2 <= lv[1]; th_log2 <= lv[2]; soff <= lv[3]; toff <= lv[4];
         lshift <= lv[5]; lw <= lv[6];
       end else if (tag == "M") begin
         for (i = 0; i < lv[6] * lv[7]; i = i + 1) r = $fscanf(fd, " %h", lm[i]);

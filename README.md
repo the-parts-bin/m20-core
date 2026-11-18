@@ -186,7 +186,7 @@ any access at or above 16 MB traps). Software takes the map from
 | `0x470000`–`0x470010` | PERF: L1 bus counters (only in builds with `PERF_COUNTERS`) |
 | `0x480000` | SDRAM_CFG: bits 5:4 extra read capture delay (reset 1; the boot ROM checks which works); write bit 8 re-runs the SDRAM's init sequence; read bit 16 init done |
 | `0x490000`–`0x49003C` | SPAN_CMD: a write to `0x490000 + 4r` pushes register r's value into the span engine's FIFO (r = 0: a span); it waits while the FIFO is full |
-| `0x490040`–`0x49004C` | SPAN_FB_BASE, SPAN_FB_STRIDE, SPAN_ZB_BASE, SPAN_ZB_STRIDE (SDRAM byte offsets; strides in pixels) |
+| `0x490040`–`0x49004C` | SPAN_FB_BASE, SPAN_FB_STRIDE, SPAN_ZB_BASE, SPAN_ZB_STRIDE (SDRAM byte offsets; the stride in pixels; the z buffer has the frame's stride, ZB_BASE − FB_BASE a multiple of 2 KB, and ZB_STRIDE only says whether there's z: 0 none written) |
 | `0x490050` | SPAN_STATUS: bit 31 busy (queued, drawing or not yet written), bits 9:0 FIFO entries used |
 | `0x490054`–`0x49005C` | SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES: counters (pixels drawn, texel cache misses, CPU cycles busy) |
 | `0x490060`, `0x490064` | SPAN_PAL_INDEX, SPAN_PAL_DATA: the engine's palettes, RGB888, two banks (index 0..511, bank 1 from 256; a write to DATA sets one entry and counts the index up) |
@@ -255,6 +255,10 @@ is the reference: the C model the RTL is checked against bit for bit
   tiles after another; sizes of at least 8), so that a texel cache line
   holds a square of texels whichever way the span crosses the texture.
   LIT_B's bit 28 picks the palette bank (TRX: the faces under water).
+  LIT_A's tw_log2 15 takes a texture of any width instead, its rows
+  `tex_w` apart (register 2) and s not wrapped: Quake's model skins as
+  they are (padding them to power-of-two rows cost 0.7 MB, which pushed
+  models out of Quake's cache).
 - **Edges:** sub-command EDGE (11) has the engine make a face's rows
   itself: a header `{L[29], R[28], clip[27], y0[17:9], y1[8:0]}`, then the
   words it flags (the window `{right[25:16], left[9:0]}`; the left edge's
@@ -267,15 +271,20 @@ is the reference: the C model the RTL is checked against bit for bit
   texel cache (128 lines of 64 bytes, the index hashed with the tag's low
   bits), the palette, the shading (DSP), and two 64-byte write buffers
   each for the frame and z buffers, written back through the SDRAM
-  controller's engine port with byte masks. Z is always written (a program
-  that needs none points SPAN_ZB at a dummy row with stride 0).
+  controller's engine port with byte masks. The z buffer has the frame's
+  stride: a pixel's depth sits SPAN_ZB_BASE − SPAN_FB_BASE past it, which
+  must be a multiple of 2 KB (the z cache's size; inside the engine z goes
+  by its pixel's frame address). Without the depth test z is written only
+  when SPAN_ZB_STRIDE isn't 0 (its value is otherwise unused).
 - **The depth test** (SPAN_ZTEST): a pixel is drawn, and its depth
   written, only if it's at least as near as the z buffer there (the top
   half of 1/z: bigger is nearer). The z buffer then goes through a z cache
   (32 lines of 64 bytes) instead of the write buffers; while a span is
   drawn, the next span's z lines are fetched (the next command in the
-  FIFO). Writing SPAN_ZB_BASE empties the z cache: the CPU clears the
-  buffer before each frame.
+  FIFO). Writing SPAN_FB_BASE or SPAN_ZB_BASE empties the z cache: the CPU
+  clears the buffer before each frame, and z written around the cache
+  (without the test, or by the CPU) needs one of those writes before the
+  next depth-tested span.
 - **Busy** covers everything queued, drawing or not yet written back: when
   it drops, all pixels are in SDRAM.
 

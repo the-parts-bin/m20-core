@@ -88,6 +88,10 @@ int main(int argc, char **argv) {
         r.tadj = (int32_t)rnd(-65536, 65536);
         r.smax = (w << 16) - 1;
         r.tmax = (h << 16) - 1;
+        // (a third of the lit ones: any width, rows tex_w apart, decided
+        // here: tex_w goes out with the surface)
+        int stride = k % 2 && rand() % 3 == 0;
+        if (stride) r.tex_w = 8 + rand() % 500;
         printf(cmode ? "  {%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d},\n"
                      : "S %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x\n", r.tex_w,
                r.s0, r.su, r.sv, r.t0, r.tu, r.tv, r.z0, r.zu, r.zv, r.es, r.et,
@@ -105,6 +109,12 @@ int main(int argc, char **argv) {
             r.th_log2 = 3 + rand() % 6;
             r.soff = rand() & ((1 << r.tw_log2) - 1);
             r.toff = rand() & ((1 << r.th_log2) - 1);
+            r.tiled = rand() % 2;   // (sizes >= 8: tiled or not)
+            if (stride) {   // any width (tw_log2 15, rows tex_w apart: a skin; never tiled)
+                r.tw_log2 = 15;
+                r.soff = rand() & 511;
+                r.tiled = 0;
+            }
             r.lshift = 4 - mip;
             r.lw = ((w << mip) >> 4) + 1;
             int lh = ((h << mip) >> 4) + 1;
@@ -114,7 +124,7 @@ int main(int argc, char **argv) {
                 clit[k][4] = r.toff; clit[k][5] = r.lshift; clit[k][6] = r.lw; clit[k][7] = lh;
                 for (int q = 0; q < r.lw * lh; q++) clm[k][q] = (uint8_t)(rand() & 255);
             } else {
-                printf("L 1 %x %x %x %x %x %x %x\nM", r.tw_log2, r.th_log2, r.soff, r.toff, r.lshift, r.lw, lh);
+                printf("L %x %x %x %x %x %x %x %x\nM", 1 | r.tiled << 1, r.tw_log2, r.th_log2, r.soff, r.toff, r.lshift, r.lw, lh);
                 for (int q = 0; q < r.lw * lh; q++) {
                     lm[q] = (uint8_t)(rand() & 255);
                     printf(" %x", lm[q]);

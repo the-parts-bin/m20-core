@@ -9,7 +9,10 @@
 // (multiply-adds, two clocks each) and s, t from them (span_persp).
 //
 // span_persp, s (or t) = v / izi in 16.16, plus adj, clamped to [lo, hi]
-// (sc_persp), is pipelined: an operand a clock, the result 8 clocks later.
+// (sc_persp), is pipelined: one a clock, the result 8 clocks later; izi,
+// and s's and t's v, adj and hi, have to stay steady while one is in
+// flight (the table is read every clock; each operand is picked at the
+// stage that uses it: span_core holds them for its s and t).
 //   1  izi clamped to >= 1
 //   2  its leading zeros
 //   3  normalized (top bit set): table index (10 bits) and fraction (8);
@@ -17,29 +20,30 @@
 //   4  the table: T, D
 //   5  r = T - D * frac / 256  (~ 2^48 / izi, 18 bits)
 //   6  p = v * r (50 bits)
-//   7  p shifted by sh (right, or left up to 15, else saturated), 64 bits
-//   8  + adj, clamped
+//   7  p shifted by sh (right, or left up to 15, else saturated), into 34
+//      bits, saturated at +-2^33: adj, lo and hi are 32-bit, so anything
+//      beyond clamps as +-2^33 does (sc_persp saturates the same way)
+//   8  + adj (35 bits), clamped
 `include "span_recip_rom.v"
 
 module span_persp (
   input  wire               clk,
   input  wire               go,
-  input  wire signed [31:0] v,
+  input  wire               go_t,    // this one is t (else s)
   input  wire signed [31:0] izi,
   input  wire        [5:0]  e,
-  input  wire signed [31:0] adj,
-  input  wire signed [31:0] lo,
-  input  wire signed [31:0] hi,
+  // s's and t's operands, steady while either is in flight (span_core
+  // holds them): each is picked at the stage that uses it, by the s/t flag
+  // that travels along
+  input  wire signed [31:0] v_s, v_t,
+  input  wire signed [31:0] adj_s, adj_t,
+  input  wire signed [31:0] hi_s, hi_t,
+  input  wire               lo16,    // lo: 16, else 0 (span_core.h)
   output reg                done,
   output reg  signed [31:0] result
 );
-  // The operands that travel along: v until the multiply, adj/lo/hi to
-  // the end.
-  reg signed [31:0] v1, v2, v3, v4, v5;
-  reg signed [31:0] a1, a2, a3, a4, a5, a6, a7;
-  reg signed [31:0] l1, l2, l3, l4, l5, l6, l7;
-  reg signed [31:0] h1, h2, h3, h4, h5, h6, h7;
-  reg        [7:0]  g;   // valid, per stage
+  reg        [7:0]  g;    // valid, per stage
+  reg        [7:0]  gt;   // t, per stage
 
   // 1
   reg signed [31:0] iz1;
@@ -60,10 +64,10 @@ module span_persp (
   reg        [17:0] r5;
   reg signed [7:0]  sh5;
   // 6
-  reg signed [63:0] p6;
+  reg signed [49:0] p6;   // (|v * r| < 2^49)
   reg signed [7:0]  sh6;
   // 7
-  reg signed [63:0] q7;
+  reg signed [33:0] q7;
 
   span_recip_rom rom (.clk(clk), .addr(m2[30:21]), .q(rom_q));
 
@@ -79,49 +83,57 @@ module span_persp (
   wire [17:0] rom_t = rom_q[25:8];
   wire [7:0]  rom_d = rom_q[7:0];
   wire [15:0] dfrac = rom_d * frac4;
-  wire signed [63:0] p6_shr = p6 >>> sh6;
-  wire signed [63:0] p6_shl = p6 <<< (-sh6);
-  wire signed [63:0] s7 = q7 + $signed({{32{a7[31]}}, a7});
+  // the operands, by the flag of the stage that uses them
+  wire signed [31:0] v5  = gt[4] ? v_t : v_s;
+  wire signed [31:0] a7  = gt[6] ? adj_t : adj_s;
+  wire signed [31:0] h7  = gt[6] ? hi_t : hi_s;
+  localparam signed [33:0] Q_MAX = 34'sh1FFFFFFFF, Q_MIN = -34'sh200000000;
+  // right, sh 0..62: fits 34 bits if its bits 49:33 are all the sign
+  wire signed [49:0] p6_shr = p6 >>> sh6[5:0];
+  wire        shr_fit = &p6_shr[49:33] || !(|p6_shr[49:33]);
+  // left by k = -sh, 1..15: fits if p's bits 49:33-k are all the sign
+  // (a mask over p's bits 49:18 against the sign, no shifter); else
+  // saturated by p's sign
+  wire        [3:0]  k6 = 4'd0 - sh6[3:0];
+  wire signed [49:0] p6_shl = p6 <<< k6;
+  wire        [31:0] p6_dif = p6[49:18] ^ {32{p6[49]}};
+  wire        [31:0] k6_mask = 32'hFFFFFFFF << (5'd15 - {1'b0, k6});
+  wire        shl_fit = !(|(p6_dif & k6_mask));
+  wire signed [34:0] s7 = q7 + $signed({{3{a7[31]}}, a7});
 
   always @(posedge clk) begin
     g <= {g[6:0], go};
+    gt <= {gt[6:0], go_t};
     // 1
     iz1 <= izi < 32'sd1 ? 32'sd1 : izi;
     e1 <= e;
-    v1 <= v; a1 <= adj; l1 <= lo; h1 <= hi;
     // 2
     iz2 <= iz1;
     lz2 <= clz32(iz1);
     e2 <= e1;
-    v2 <= v1; a2 <= a1; l2 <= l1; h2 <= h1;
     // 3 (the table is addressed by m2 meanwhile)
     frac3 <= m2[20:13];
     sh3 <= $signed({2'b00, e2}) + 8'sd1 - $signed({3'b000, lz2});
-    v3 <= v2; a3 <= a2; l3 <= l2; h3 <= h2;
     // 4 (the table's output arrives)
     frac4 <= frac3;
     sh4 <= sh3;
-    v4 <= v3; a4 <= a3; l4 <= l3; h4 <= h3;
     // 5
     r5 <= rom_t - {10'd0, dfrac[15:8]};
     sh5 <= sh4;
-    v5 <= v4; a5 <= a4; l5 <= l4; h5 <= h4;
     // 6
     p6 <= $signed(v5) * $signed({1'b0, r5});
     sh6 <= sh5;
-    a6 <= a5; l6 <= l5; h6 <= h5;
     // 7
-    if (sh6 >= 8'sd63)       q7 <= 64'sd0;
-    else if (sh6 >= 8'sd0)   q7 <= p6_shr;
-    else if (sh6 > -8'sd16)  q7 <= p6_shl;
-    else                     q7 <= p6 < 0 ? -64'sd2147483648 : 64'sd2147483647;
-    a7 <= a6; l7 <= l6; h7 <= h6;
+    if (sh6 >= 8'sd63)       q7 <= 34'sd0;
+    else if (sh6 >= 8'sd0)   q7 <= shr_fit ? p6_shr[33:0] : (p6_shr[49] ? Q_MIN : Q_MAX);
+    else if (sh6 > -8'sd16)  q7 <= shl_fit ? p6_shl[33:0] : (p6[49] ? Q_MIN : Q_MAX);
+    else                     q7 <= p6 < 0 ? -34'sd2147483648 : 34'sd2147483647;
     // 8
     // ($signed: a concatenation is unsigned, and would make these
     // comparisons unsigned)
-    if (s7 > $signed({{32{h7[31]}}, h7}))      result <= h7;
-    else if (s7 < $signed({{32{l7[31]}}, l7})) result <= l7;
-    else                                       result <= s7[31:0];
+    if (s7 > $signed({{3{h7[31]}}, h7}))   result <= h7;
+    else if (s7 < (lo16 ? 35'sd16 : 35'sd0)) result <= lo16 ? 32'sd16 : 32'sd0;
+    else                                    result <= s7[31:0];
     done <= g[6];
   end
 endmodule
@@ -245,14 +257,18 @@ module span_core (
 
   // The perspective unit, and its results in order (s, then t)
   reg               p_go;
-  reg signed [31:0] p_v, p_adj, p_lo, p_hi;
+  reg               p_t;      // the one going in is t
+  reg signed [31:0] p_adj_s, p_adj_t, p_hi_s, p_hi_t;   // steady while in flight
+  reg               p_lo16;
   reg        [5:0]  p_e;
   wire              p_done;
   wire signed [31:0] p_res;
   reg               p_first;   // the next result is s
   reg        [1:0]  p_got;
-  span_persp persp (.clk(clk), .go(p_go), .v(p_v), .izi(izi), .e(p_e), .adj(p_adj),
-                    .lo(p_lo), .hi(p_hi), .done(p_done), .result(p_res));
+  span_persp persp (.clk(clk), .go(p_go), .go_t(p_t), .izi(izi), .e(p_e),
+                    .v_s(sdz), .v_t(tdz), .adj_s(p_adj_s), .adj_t(p_adj_t),
+                    .hi_s(p_hi_s), .hi_t(p_hi_t), .lo16(p_lo16),
+                    .done(p_done), .result(p_res));
 
   // 1/n for the last segment: 65536 / n
   reg [16:0] inv_n;
@@ -279,25 +295,36 @@ module span_core (
   reg        [4:0]  li, lj;
   reg        [7:0]  lfs, lft;
   reg        [7:0]  la, lb, lc, ld;
-  // The blend, a step a clock: differences, products, sums (the products
-  // in logic, one a clock: as DSP multiply-adds with a pre-subtract, the
-  // Gowin tools' global net assignment failed for the whole design)
+  // The blend, a step a clock: differences, products, sums. The 18 x 9
+  // product in a DSP block, from registers; the rest in logic (with both
+  // products in DSP blocks the design didn't route, 11 and 120 nets left
+  // over; earlier, as multiply-adds with a pre-subtract, the global net
+  // assignment failed; one 18 x 9 multiplier in logic shared by all three
+  // products saved nothing)
   reg signed [8:0]  ldif /* synthesis syn_dspstyle = "logic" */;
   reg signed [17:0] lmul /* synthesis syn_dspstyle = "logic" */;
   reg signed [17:0] ltop, lbot, ltb;
-  reg signed [26:0] lprod /* synthesis syn_dspstyle = "logic" */;
+  reg signed [26:0] lprod;
   wire signed [17:0] lres = ltop + lprod[25:8];   // (>> 8, floor)
 
   // A lit pixel's texel: (s, t) + the offsets, wrapped
   wire [15:0] lx_sum = px_s[31:16] + {7'd0, soff};
   wire [15:0] ly_sum = px_t[31:16] + {7'd0, toff};
-  wire [15:0] lx = lx_sum & ~(16'hFFFF << tw_log2);
+  // tw_log2 15: any width, rows tex_w apart and s not wrapped (an alias
+  // model's skin; never tiled)
+  wire        l_stride = tw_log2 == 4'd15;
+  wire        l_tiled = tiled && !l_stride;
+  wire [15:0] lx = l_stride ? lx_sum : lx_sum & ~(16'hFFFF << tw_log2);
   wire [15:0] ly = ly_sum & ~(16'hFFFF << th_log2);
-  wire [23:0] lin_tex = ({8'd0, ly} << tw_log2) | {8'd0, lx};
-  // tiled (sizes >= 8): the tile row, the tile in it, the texel in the tile
-  wire [23:0] til_tex = ({11'd0, ly[15:3]} << (tw_log2 + 4'd3)) | ({11'd0, lx[15:3]} << 6) |
-                        {18'd0, ly[2:0], lx[2:0]};
-  wire [23:0] lit_tex = tiled ? til_tex : lin_tex;
+  // A texel's offset through the one multiply-add, unlit or lit: s + t x
+  // tex_w; lit, x + y x the row (2^tw_log2 texels, or tex_w); tiled (sizes
+  // >= 8), the tile row times 8 rows, plus the tile in it and the texel in
+  // the tile (bits that don't overlap: no adder)
+  wire [11:0] l_row = l_stride ? tex_w : 12'd1 << tw_log2;   // (lit widths up to 2048)
+  wire [15:0] m_a = !lit ? px_t[31:16] : l_tiled ? {3'd0, ly[15:3]} : ly;
+  wire [14:0] m_b = !lit ? {3'd0, tex_w} : l_tiled ? {l_row, 3'd0} : {3'd0, l_row};
+  wire [23:0] m_c = !lit ? {8'd0, px_s[31:16]} :
+                    l_tiled ? {5'd0, lx[15:3], ly[2:0], lx[2:0]} : {8'd0, lx};
   wire [17:0] l_inv = 18'd65536 - px_l;
   // (>> 16 rounded toward 0: floor, plus 1 when negative with bits below)
   wire signed [31:0] ps_tz = ps[47:16] + {31'd0, ps[49] && ps[15:0] != 16'd0};
@@ -312,7 +339,7 @@ module span_core (
     // The pixel stepper
     if (px_act && pix_go) begin
       pix_valid <= 1'b1;
-      pix_tex <= lit ? lit_tex : px_s[31:16] + px_t[31:16] * {12'd0, tex_w};
+      pix_tex <= m_c + {8'd0, m_a} * {9'd0, m_b};
       pix_scale <= px_l[17] ? 9'd256 : l_inv[16:8];   // (span_core.h, sc_scale)
       pix_z <= px_z[31:16];
       pix_last <= px_final && px_left == 5'd1;
@@ -361,13 +388,13 @@ module span_core (
       // (lo = 8): two operands, two results.
       S_P0, S_P1: begin
         if (step == 3'd0) begin
-          p_go <= 1'b1; p_v <= sdz; p_e <= es; p_adj <= rf_q1; p_hi <= rf_q2;   // sadj, smax
-          p_lo <= state == S_P0 ? 32'sd0 : 32'sd16;   // (see span_core.h)
+          p_go <= 1'b1; p_t <= 1'b0; p_e <= es; p_adj_s <= rf_q1; p_hi_s <= rf_q2;   // sadj, smax
+          p_lo16 <= state != S_P0;   // lo 0, else 16 (see span_core.h)
           p_first <= 1'b1;
           p_got <= 2'd0;
           step <= 3'd1;
         end else if (step == 3'd1) begin
-          p_go <= 1'b1; p_v <= tdz; p_e <= et; p_adj <= rf_q1; p_hi <= rf_q2;   // tadj, tmax
+          p_go <= 1'b1; p_t <= 1'b1; p_e <= et; p_adj_t <= rf_q1; p_hi_t <= rf_q2;   // tadj, tmax
           step <= 3'd2;
         end
         if (p_done) begin

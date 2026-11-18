@@ -5,7 +5,7 @@ create_clock -name clk_osc -period 37.037 -waveform {0 18.518} [get_ports {ext_c
 // the USB core, from a counter (a clock of its own, below). pll_hdmi:
 // hdmi_bit_clk = 74.25 * 5 = 371.25 MHz (hdmi_ref, the MS5351), and the pixel clock = hdmi_bit_clk / 5
 // through a CLKDIV.
-create_generated_clock -name clk_sys -source [get_ports {ext_clk}] -master_clock clk_osc -multiply_by 42 -divide_by 9 [get_pins {pll_main_instance/rpll_inst/CLKOUT}]
+create_generated_clock -name clk_sys -source [get_ports {ext_clk}] -master_clock clk_osc -multiply_by 44 -divide_by 9 [get_pins {pll_main_instance/rpll_inst/CLKOUT}]
 // CPU: system_clk / 2 through a CLKDIV, in the same group as the
 // controller: the bridge between the CPU and the controller is synchronous
 // and timed (60 <-> 120 MHz paths get one 120 MHz period).
