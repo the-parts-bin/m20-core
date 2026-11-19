@@ -82,7 +82,7 @@ on the Tang Nano 20K.
 | `rtl/gowin_*/` | Gowin primitives' wrappers: the two PLLs and the dual-port block RAM |
 | `rtl/top.sdc`, `top.cst` | timing constraints and pins |
 | `bootrom/` | the boot ROM's program (SDRAM check, firmware copy) |
-| `firmware/` | `hello.c` (boot tests, benchmarks, start-up chime), `boot.c` (boot screen and SD program browser), `loader.c` (serial loader), `sd.c`, `flashdisk.c`, `diskio.c` + FatFs, `span_core.h` (the span engine's reference model), `m20_image.h` + `mkimage.py` (the firmware image in the flash) |
+| `firmware/` | `hello.c` (boot tests, benchmarks, start-up chime), `boot.c` (boot screen and SD program browser), `loader.c` (serial loader), `sd.c`, `flashdisk.c`, `diskio.c` + FatFs, `span_core.h` (the span engine's reference model), `span_emu.c` (the engine emulated, for PC builds), `m20_image.h` + `mkimage.py` (the firmware image in the flash) |
 | `firmware/fonts/` | Pixel Operator regular and bold (CC0 1.0): the boot screen's font |
 | `runtime/` | what the programs link with: `syscalls.c` (picolibc's system calls: console on the UART, files on the SD card or flash disk through FatFs), `trap_entry.S` and `trap.c` (interrupts, misaligned loads/stores emulated, the PC-sampling profiler, trap reports), `string.c` (`memcpy`/`memmove`/`memset` with `cbo.zero`), `shot.c` (screenshots over the UART), `m9b.ld` (the memory map) |
 | `tools/run.py` | host side of the serial loader, and a terminal |
@@ -240,7 +240,14 @@ the natural point to rewrite the table for the next frame.
 `rtl/span_engine.v` draws Quake's textured spans (D_DrawSpans8 +
 D_DrawZSpans) into a frame buffer and z buffer in SDRAM. `firmware/span_core.h`
 is the reference: the C model the RTL is checked against bit for bit
-(`sim/run_span.sh`), and which the ports use on the PC.
+(`sim/run_span.sh`), and which the ports use on the PC. `firmware/span_emu.c`
+is the whole engine on top of it, for the programs' PC builds: the register
+writes the board would make (`span_emu_write`, `span_emu_read`) are decoded
+and drawn there and then, the same pixels and depths as the RTL (checked
+on TRX frames and random traces, `sim/spantrace/emu.c`). It has no timing
+and no texel or CPU caches (a missing cache clean doesn't show); the z
+cache is modelled. It warns about spans of 0 pixels, depth tests against a
+stale z cache line, and z buffers the engine can't address (below).
 
 - **Commands** go through a 512-entry FIFO (SPAN_CMD): a surface's
   registers (texture base, s/z, t/z and 1/z planes with their exponents,
@@ -570,6 +577,11 @@ own.
   takes and where they go (pixels, texel and z misses, write buffers, the
   sequencer), the SDRAM requests by kind, and the frame it drew, to
   compare engine versions bit for bit.
+  `sim/spantrace/emu.c` plays the same trace through `firmware/span_emu.c`
+  (`gcc -O2 -Ifirmware sim/spantrace/emu.c firmware/span_emu.c`) and
+  writes the frame the same way, to compare the emulator with the RTL;
+  `sim/spantrace/synth.c` makes random traces for that (unlit surfaces,
+  plain spans and texel-0 skipping, which games' traces may not have).
 - `sim/run_sd.sh`: the SD driver against an SD card model (SPI mode, High
   Speed, streamed reads, recovery), with board-like pin delays.
 - `sim/run_usb.sh`: the USB host core, both ports, against two low-speed

@@ -45,3 +45,5 @@ sim/fw_spec/fw_image.hex
 # The trace simulation's build
 sim/spantrace/build/
 sim/spantrace/build.log
+sim/spantrace/emu
+sim/spantrace/synth
