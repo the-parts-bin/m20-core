@@ -8,13 +8,13 @@ chip; the names in the software (`m9b_map.h`, `M9B_PSRAM_BASE`, `m9b.ld`,
 `\x1bM9BRESET`) are kept from there, so the ports build for both.
 
 - **CPU:** VexiiRiscv, RV32IMF + Zba + Zicbom + Zicbop + Zicboz, radix-4
-  divider, at 54 MHz (half the SDRAM controller's clock). Its L1 caches
+  divider, at 60 MHz (half the SDRAM controller's clock). Its L1 caches
   use 64-byte lines on 64-bit Wishbone buses:
   - instruction L1: 8 KB, direct-mapped
   - data L1: 16 KB, 2-way set-associative, write-back (stores write whole
     words, see Notes)
 - **Boot ROM:** 4 KB of block RAM at `0x000000`. It finds the SDRAM's read
-  latency, then copies the firmware from the SPI flash into SDRAM and runs
+  capture point, then copies the firmware from the SPI flash into SDRAM and runs
   it (Boot).
 - **SDRAM:** the GW2AR-18's embedded 64 Mbit SDRAM (2M × 32), cached at
   `0x800000`. The same controller DMAs video lines, audio samples and the
@@ -107,38 +107,43 @@ on the Tang Nano 20K.
 | Clock | Frequency | Source | Used by |
 |---|---|---|---|
 | `ext_clk` | 27 MHz | oscillator | `pll_main`'s reference, heartbeat LED |
-| `system_clk` | 108 MHz | `pll_main` (27 × 4) | SDRAM controller and the SDRAM's clock pin, the bridge's controller side, the span engine's write-back path |
-| `cpu_clk` | 54 MHz | `system_clk` / 2 (CLKDIV) | **CPU**, I/O, the span engine, the bridge's CPU side |
-| `usb_clk` | 12 MHz | `system_clk` / 9 (counter) | USB HID host |
+| `system_clk` | 120 MHz | `pll_main` (27 × 40 / 9) | SDRAM controller and the SDRAM's clock pin, the bridge's controller side, the span engine's write-back path |
+| `cpu_clk` | 60 MHz | `system_clk` / 2 (CLKDIV) | **CPU**, I/O, the span engine, the bridge's CPU side |
+| `usb_clk` | 12 MHz | `system_clk` / 10 (counter) | USB HID host |
 | `hdmi_ref` | 74.25 MHz | the MS5351, pin 10 | `pll_hdmi`'s reference |
 | `hdmi_bit_clk` | 371.25 MHz | `pll_hdmi` (74.25 × 5) | TMDS serializers (OSER10, DDR) |
 | `pixel_clk` | 74.25 MHz | `hdmi_bit_clk` / 5 (CLKDIV) | HDMI encoder, video engine, audio |
 
 The CPU and the SDRAM controller are synchronous (one clock group in
-`top.sdc`; paths between them get one 108 MHz period), so the bridge's
+`top.sdc`; paths between them get one 120 MHz period), so the bridge's
 line request and ack cross with one flop each. The pixel clock comes from
 the other PLL, so everything between it and `pll_main`'s clocks goes
 through synchronizers (toggles for events, two flops for levels, the
 dual-clock video RAM and line buffers).
 
 **Time base.** `CLOCK_CNT`, the UART's bit period and the SPI divider all
-count CPU cycles (54 MHz). Software takes the numbers from
+count CPU cycles (60 MHz). Software takes the numbers from
 `firmware/clock.h` (`CLOCK_HZ`, `CLOCK_PER_MS`, `UART_DIV_FOR()`,
 `SPI_DIV_FOR()`), and `tools/run.py` computes its dividers from the same
 clock. A program built for another clock rate prints garbage and can
 boot-loop: that's not a hardware fault.
 
-**Timing.** At the last build (`place_option` 1, `route_option` 2,
-`build.tcl`): `clk_cpu` 62.7 MHz against 54, `clk_sys` 151.6 against 108,
-`clk_pix` 111.6 against 74.25, `clk_usb` 97.1. Logic 84% (17244/20736;
-CLS 91%), registers 55%, BSRAM 35/46, DSP 12.5/24. Fmax swings by several
+**Timing.** The current layout, t4_44_1 (`top.sdc` constrains `clk_sys`
+to 27 × 44 / 9 = 132 MHz, `place_option` 1, `route_option` 2,
+`build.tcl`): `clk_cpu` 66.0 MHz against 60, `clk_sys` 125.7 against 120,
+`clk_pix` 109.4 against 74.25, `clk_usb` 101.2. Logic 87% (17997/20736;
+CLS 94%), registers 56%, BSRAM 40/46, DSP 13/24. Fmax swings by several
 MHz between near-identical builds: check the timing summary after every
 build, and never keep a build with negative slack.
 
-**Why 54 MHz.** 60/120 MHz meets timing and runs Quake, but its frame-hash
-timedemo draws wrong frames now and then (more under load, and more on
-one board than the other); 57/114 was worse. At 54/108 both boards give
-identical frames. See Notes.
+**60 MHz and layouts.** Whether a 60/120 MHz build runs right depends on
+its layout more than on its timing report: layouts that met timing have
+drawn wrong frames in the frame-hash timedemo, or trapped (Notes). So an
+RTL change needs a layout search: a few overconstraint variants of
+`clk_sys` in `top.sdc` and `place_option`s, the ones that meet timing
+hash-tested twice on both boards, then a moving soak. t4_44_1 passed the
+hash test on both boards and 10-minute Quake soaks, but has no margin: at
+61.5 MHz it trapped, at 63 MHz it didn't start.
 
 ### HDMI clock
 
@@ -178,7 +183,7 @@ any access at or above 16 MB traps). Software takes the map from
 | `0x440000`–`0x44000C` | x_cnt, y_cnt, frame_cnt (pixel clock, read unsynchronized), CLOCK_CNT (CPU cycles) |
 | `0x450000` | SPI_DATA: write sends a byte (starts a transfer); read returns the last byte received |
 | `0x450004` | SPI_CTRL: bit 0 flash CS, bit 1 SD CS (1 = selected), bit 4 drive the flash pins, bit 8 busy (read-only) |
-| `0x450008` | SPI_DIV: SCLK = 54 MHz / (2 × (div + 1)); 0 gives 27 MHz, the reset value 400 kHz |
+| `0x450008` | SPI_DIV: SCLK = 60 MHz / (2 × (div + 1)); 0 gives 30 MHz, the reset value 400 kHz |
 | `0x45000C` | SPI_STREAM: a read waits for the current transfer, returns its 32 bits (first byte in bits 7:0) and starts a 32-bit transfer with MOSI high; a write starts one |
 | `0x45001C` | SPI_LAST: the same read, without starting another transfer |
 | `0x460000`–`0x460014` | USB port 0: STATUS, KEYS, KEYS2, MOUSE, DEBUG, MOUSE_POS (USB host) |
@@ -188,7 +193,7 @@ any access at or above 16 MB traps). Software takes the map from
 | `0x490000`–`0x49003C` | SPAN_CMD: a write to `0x490000 + 4r` pushes register r's value into the span engine's FIFO (r = 0: a span); it waits while the FIFO is full |
 | `0x490040`–`0x49004C` | SPAN_FB_BASE, SPAN_FB_STRIDE, SPAN_ZB_BASE, SPAN_ZB_STRIDE (SDRAM byte offsets; the stride in pixels; the z buffer has the frame's stride, ZB_BASE − FB_BASE a multiple of 2 KB, and ZB_STRIDE only says whether there's z: 0 none written) |
 | `0x490050` | SPAN_STATUS: bit 31 busy (queued, drawing or not yet written), bits 9:0 FIFO entries used |
-| `0x490054`–`0x49005C` | SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES: counters (pixels drawn, texel cache misses, CPU cycles busy) |
+| `0x490054`–`0x49005C` | SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES: counters (pixels drawn, texel cache misses, CPU cycles busy; only in builds with `SPAN_STATS` defined for `rtl/span_engine.v`, else they read 0) |
 | `0x490060`, `0x490064` | SPAN_PAL_INDEX, SPAN_PAL_DATA: the engine's palettes, RGB888, two banks (index 0..511, bank 1 from 256; a write to DATA sets one entry and counts the index up) |
 | `0x490068` | SPAN_ZTEST: bit 0 the depth test, bit 1 texel 0 not drawn (with the test) |
 
@@ -310,18 +315,17 @@ With AUDIO_CTRL off the engine sends silence.
 
 ## Boot
 
-1. **The boot ROM** (`bootrom/`, 1.8 KB of 4 KB) finds the SDRAM's read
-   capture delay: at each of the four (SDRAM_CFG), it writes a 7 KB
-   pattern, flushes it from the data cache, reads it back, and keeps the
-   first that works, printing the map on the UART (`sdram: read latency
-   .#..`; on both boards the second, 1, which is also the reset value).
-   Its stack sits in cache sets the pattern never touches, so it works
-   while the delay is wrong. Why a scan, when the CAS latency is set in
-   the mode register (2): the data's round trip, from the FPGA's clock
-   pin to the SDRAM (access time up to 6 ns at CL 2) and back to the input
-   flop, is close to a 9.26 ns cycle and isn't timed (the SDRAM is inside
-   the package), so which edge catches it isn't known in advance (SDRAM
-   controller).
+1. **The boot ROM** (`bootrom/`, 2.3 KB of 4 KB) finds the SDRAM's read
+   capture point: for each capture cycle and edge (SDRAM_CFG) and every
+   fourth of the IODELAYs' 128 steps, it writes a 7 KB pattern, flushes it
+   from the data cache, reads it back, and keeps the middle of the longest
+   passing run, printing the map on the UART (SDRAM controller, Read
+   capture). Its stack sits in cache sets the pattern never touches, so it
+   works while the capture is wrong. Why a scan, when the CAS latency is
+   set in the mode register (2): the data's round trip, from the FPGA's
+   clock pin to the SDRAM (access time up to 6 ns at CL 2) and back to the
+   input flop, is close to the 8.33 ns cycle and isn't timed (the SDRAM is
+   inside the package), so where it can be caught isn't known in advance.
 2. It reads the firmware image's header at `0x100000` in the SPI flash
    (`firmware/m20_image.h`: magic, size, load address, entry, checksum),
    copies the code into SDRAM (`0xF00000`), checks the sum, writes it back
@@ -351,7 +355,7 @@ The microSD slot is on pins 81 (CS#/DAT3), 82 (MOSI/CMD), 83 (SCLK), 84
 (MISO/DAT0), sharing the SPI master with the flash (SPI_CTRL bit 1 is its
 CS). The driver (`firmware/sd.c`) initializes in SPI mode at 400 kHz
 (CMD0, CMD8, ACMD41 with CS released between tries, CMD58), then switches
-to 27 MHz and, with CMD6, to High Speed. Test cards: 59.6 GB SDXC, exFAT,
+to 30 MHz and, with CMD6, to High Speed. Test cards: 59.6 GB SDXC, exFAT,
 128 KB clusters.
 
 **Reading:** `sd_read()` always uses CMD18 and leaves it running, so a
