@@ -49,6 +49,22 @@ def default_port():
     sys.exit("no m20 serial port in /dev/serial/by-id: is the board plugged in? (--port overrides)")
 
 
+# (tests) M20_RATE_SCALE=0.8: the board runs at 0.8 of the clock its
+# firmware was built for (a slowed PLL), so every rate it makes is 0.8 of
+# nominal: the port is set to the scaled rate (Linux termios2, BOTHER).
+RATE_SCALE = float(os.environ.get("M20_RATE_SCALE", "1"))
+
+
+def _set_custom_rate(fd, rate):
+    import array, fcntl
+    TCGETS2, TCSETS2, CBAUD, BOTHER = 0x802C542A, 0x402C542B, 0o010017, 0o010000
+    t = array.array("I", [0] * 11)   # struct termios2: 4 flags, line + cc[19], ispeed, ospeed
+    fcntl.ioctl(fd, TCGETS2, t, True)
+    t[2] = (t[2] & ~CBAUD) | BOTHER
+    t[9] = t[10] = rate
+    fcntl.ioctl(fd, TCSETS2, t)
+
+
 def set_raw(fd, baud):
     attr = termios.tcgetattr(fd)
     attr[0] = 0                                               # iflag
@@ -59,6 +75,8 @@ def set_raw(fd, baud):
     attr[6][termios.VMIN] = 0
     attr[6][termios.VTIME] = 0
     termios.tcsetattr(fd, termios.TCSANOW, attr)
+    if RATE_SCALE != 1:
+        _set_custom_rate(fd, round(baud * RATE_SCALE))
 
 
 _current_rate = [None]

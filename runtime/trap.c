@@ -259,7 +259,9 @@ void trap_handler(uint32_t *regs) {
         if (s0 >= 0x800040u && s0 < 0xFFFF80u)
             for (int i = -16; i < 32; i++)
                 printf("%08lx%s", (unsigned long)((volatile uint32_t *)(uintptr_t)s0)[i], (i & 7) == 7 ? "\n" : " ");
+#ifndef M20_NO_TRAP_DUMP   // (test builds that may trap: after a dump the card can need a replug)
         trap_dump(cause, epc, addr, insn, regs, fregs, fcsr);
+#endif
         for (;;) {
         }
     }
