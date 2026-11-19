@@ -340,7 +340,7 @@ With AUDIO_CTRL off the engine sends silence.
 
 | Offset | Contents |
 |---|---|
-| `0x000000` | the FPGA's bitstream (about 0.9 MB), boot ROM included |
+| `0x000000` | the FPGA's bitstream (907,418 bytes, uncompressed), boot ROM included; its user code (Gowin's default: the bitstream's checksum, so each layout's own) at `0xDD882`, after command `0x0A` at `0xDD87C`: the boot screen's FPGA row (`firmware/hello.c`, with the names of the known ones) |
 | `0x100000` | the firmware image (up to 512 KB) |
 | `0x200000` | a FAT disk image (up to 6 MB), read like the SD card when no card answers (`firmware/flashdisk.c`; written by `tools/mkdisk/mkdisk.sh`) |
 

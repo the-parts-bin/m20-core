@@ -330,9 +330,20 @@ static void irq_setup(void) {
 }
 
 // -------------------------------------------------------------------------
-// SPI flash (W25Q64, 8 MB, on the m20; the m9b's was a P25Q32U): JEDEC ID
-// and a peek at the start, the bitstream.
+// SPI flash (W25Q64, 8 MB, on the m20; the m9b's was a P25Q32U): JEDEC ID,
+// a peek at the start, and the bitstream's user code, which tells the
+// layouts apart.
 // -------------------------------------------------------------------------
+// The bitstream in the flash (from 0) ends with its user code: command 0x0A,
+// 5 bytes 0, the code (Gowin's default: the bitstream's checksum, a
+// fingerprint of the layout; set_option -user_code sets another), then
+// 8 x FF and command 08. The GW2AR-18's uncompressed bitstream is always
+// 907418 bytes, so the command sits here. (What's in the flash: a
+// bitstream loaded over JTAG into the FPGA alone doesn't show.)
+#define BIT_USERCODE 0xDD87Cu
+static const struct { uint16_t code; const char *name; } bit_known[] = {
+    {0x876Cu, "t4_44_1"}, {0x3363u, "b00709b"}};
+
 static void flash_read(uint32_t addr, uint8_t *buf, uint32_t n) {
     SPI_CTRL = SPI_FLASH_OE | SPI_CS_FLASH;
     spi_xfer(0x03u);
@@ -354,9 +365,33 @@ static void spi_flash_test(void) {
     id |= spi_xfer(0);
     SPI_CTRL = SPI_FLASH_OE;
 
-    uint8_t buf[16];
+    uint8_t buf[16], uc[20];
     flash_read(0, buf, 16);
+    flash_read(BIT_USERCODE, uc, sizeof uc);
     SPI_CTRL = 0;   // release the pins (the FPGA's MSPI pins)
+    int uc_ok = uc[0] == 0x0Au && uc[16] == 0x08u;
+    for (uint32_t i = 1; i < 6u; i++) uc_ok = uc_ok && uc[i] == 0;
+    for (uint32_t i = 8; i < 16u; i++) uc_ok = uc_ok && uc[i] == 0xFFu;
+    uint32_t code = (uint32_t)uc[6] << 8 | uc[7];
+    {
+        char s[48], *p = s;
+        const char *name = 0;
+        for (uint32_t i = 0; i < sizeof bit_known / sizeof bit_known[0]; i++)
+            if (bit_known[i].code == code) name = bit_known[i].name;
+        if (uc_ok) {
+            for (const char *t = "bitstream "; *t; t++) *p++ = *t;
+            for (int k = 12; k >= 0; k -= 4) *p++ = "0123456789ABCDEF"[(code >> k) & 15u];
+            if (name) { *p++ = ' '; *p++ = '('; while (*name) *p++ = *name++; *p++ = ')'; }
+            for (const char *t = " in flash"; *t; t++) *p++ = *t;
+        } else {
+            for (const char *t = "no bitstream user code in flash"; *t; t++) *p++ = *t;
+        }
+        *p = 0;
+        boot_sys(SYS_FPGA, s, uc_ok ? UI_TEXT : UI_WARN);
+        uart_puts("fpga: ");
+        uart_puts(s);
+        uart_puts("\n");
+    }
 
     uart_puts("spi flash: JEDEC id 0x");
     uart_puthex32(id);

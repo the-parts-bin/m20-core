@@ -60,7 +60,7 @@ _Static_assert(FB_OFFSET + FB_STRIDE * FB_H <= 0x7E0000u, "the framebuffer ends 
 #define COL2_END      (FB_W - MARGIN)
 #define SYS_DX        (9u * 8u)       // label width, system rows
 #define TEST_DX       (15u * 8u)      // test rows
-#define SYS_HEAD_Y    100u
+#define SYS_HEAD_Y    96u
 #define SYS_Y         (SYS_HEAD_Y + 24u)            // first system row
 #define TEST_HEAD_Y   (SYS_Y + 16u * SYS_ROWS + 8u)
 #define TEST_Y        (TEST_HEAD_Y + 24u)           // first test row
@@ -177,7 +177,7 @@ char *fmt_rate(char *p, uint32_t bytes, uint32_t ticks) {
 // The information screen
 // -------------------------------------------------------------------------
 static const char *const sys_labels[SYS_ROWS] = {
-    "CPU", "Caches", "Memory", "Flash", "Video", "Audio", "Firmware", "SD card", "USB 0", "USB 1"};
+    "CPU", "Caches", "Memory", "Flash", "Video", "Audio", "FPGA", "Firmware", "SD card", "USB 0", "USB 1"};
 static const char *const test_labels[T_ROWS] = {
     "Store widths", "PSRAM 1 MB", "Code in PSRAM", "Fill (L1)", "Copy (L1)",
     "Fill PSRAM", "Copy PSRAM", "Read PSRAM", "SD read"};

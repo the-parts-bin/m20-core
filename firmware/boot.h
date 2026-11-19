@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 // Rows of the two information sections (system, then tests).
-enum { SYS_CPU, SYS_CACHE, SYS_MEM, SYS_FLASH, SYS_VIDEO, SYS_AUDIO, SYS_FW, SYS_SD, SYS_USB0, SYS_USB1, SYS_ROWS };
+enum { SYS_CPU, SYS_CACHE, SYS_MEM, SYS_FLASH, SYS_VIDEO, SYS_AUDIO, SYS_FPGA, SYS_FW, SYS_SD, SYS_USB0, SYS_USB1, SYS_ROWS };
 enum { T_STORE, T_PSRAM, T_CODE, T_FILL_L1, T_COPY_L1, T_FILL_PS, T_COPY_PS, T_SUM_PS, T_SD, T_ROWS };
 
 // Clears the screen, draws the title, logo and labels ("..." for values
