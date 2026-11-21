@@ -15,7 +15,7 @@ LDFLAGS := -T link.ld -Wl,--gc-sections -Wl,-Map=bootrom.map
 
 all: ../rtl/bootrom.v
 
-bootrom.elf: start.S bootrom.c link.ld ../firmware/m9b_map.h ../firmware/m20_image.h
+bootrom.elf: start.S bootrom.c link.ld ../firmware/m9b_map.h ../firmware/m20_image.h ../firmware/clock.h
 	$(CC) $(CFLAGS) $(LDFLAGS) start.S bootrom.c -lgcc -o $@
 
 bootrom.bin: bootrom.elf
@@ -23,13 +23,20 @@ bootrom.bin: bootrom.elf
 	@size=$$(stat -c %s $@); echo "bootrom.bin: $$size of 4096 bytes"; \
 	  test $$size -le 4096 || { echo "too big for the boot ROM" >&2; exit 1; }
 
-../rtl/bootrom.v: bootrom.bin ../rtl/gen_bootrom.py
-	python3 ../rtl/gen_bootrom.py bootrom.bin $@
+# The build information block (gen_build_info.py, ../firmware/m20_build_info.h)
+# and the bitstream's user code: written on every build (the build time).
+build_info.bin: bootrom.bin gen_build_info.py FORCE
+	python3 gen_build_info.py bootrom.bin $@ ../impl/build_id.tcl
+
+../rtl/bootrom.v: bootrom.bin build_info.bin ../rtl/gen_bootrom.py
+	python3 ../rtl/gen_bootrom.py bootrom.bin $@ build_info.bin
+
+FORCE:
 
 # The simulation build (-DSIM: no SDRAM sweep), for ../sim/run_soc.sh
 sim: ../sim/bootrom_sim.v
 
-bootrom_sim.elf: start.S bootrom.c link.ld ../firmware/m9b_map.h ../firmware/m20_image.h
+bootrom_sim.elf: start.S bootrom.c link.ld ../firmware/m9b_map.h ../firmware/m20_image.h ../firmware/clock.h
 	$(CC) $(CFLAGS) -DSIM $(LDFLAGS) start.S bootrom.c -lgcc -o $@
 
 bootrom_sim.bin: bootrom_sim.elf
@@ -42,6 +49,6 @@ disasm: bootrom.elf
 	$(OBJDUMP) -d bootrom.elf
 
 clean:
-	rm -f bootrom.elf bootrom.bin bootrom.map ../rtl/bootrom.v
+	rm -f bootrom.elf bootrom.bin bootrom.map build_info.bin ../rtl/bootrom.v
 
 .PHONY: all sim disasm clean

@@ -3,5 +3,6 @@ ENTRY(_start)
 SECTIONS {
   . = 0x800000;
   .text : { *(.text.start) *(.text*) *(.rodata*) *(.srodata*) *(.data*) *(.sdata*) }
+  . = ALIGN(4);   /* the start code clears .bss a word at a time */
   .bss (NOLOAD) : { __bss_start = .; *(.bss*) *(.sbss*) *(COMMON) . = ALIGN(4); __bss_end = .; }
 }

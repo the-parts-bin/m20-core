@@ -15,7 +15,7 @@ chip; the names in the software (`m9b_map.h`, `M9B_PSRAM_BASE`, `m9b.ld`,
     words, see Notes)
 - **Boot ROM:** 4 KB of block RAM at `0x000000`. It finds the SDRAM's read
   capture point, then copies the firmware from the SPI flash into SDRAM and runs
-  it (Boot).
+  it (Boot). Its last 256 bytes describe the bitstream (Build information).
 - **SDRAM:** the GW2AR-18's embedded 64 Mbit SDRAM (2M × 32), cached at
   `0x800000`. The same controller DMAs video lines, audio samples and the
   span engine's texels and pixels.
@@ -169,7 +169,7 @@ any access at or above 16 MB traps). Software takes the map from
 
 | Address | Device |
 |---|---|
-| `0x000000`–`0x000FFF` | boot ROM (4 KB, cached, read-only; aliased up to `0x01FFFF`); reset vector 0 |
+| `0x000000`–`0x000FFF` | boot ROM (4 KB, cached, read-only; aliased up to `0x01FFFF`); reset vector 0; the build information at `0x000F00` (Build information) |
 | `0x800000`–`0xFFFFFF` | SDRAM (8 MB, cached): programs load from `0x800000` (up to 7 MB); the firmware runs at `0xF00000`, its boot screen framebuffer is at `0xF80000` and its data and stack at `0xFE0000`–`0xFFFFFF`, all free once a program runs |
 | `0x410000` | UART DATA: write sends a byte; read returns `{tx_busy, rx_valid, rx_data[7:0]}` and takes the byte from the receive FIFO |
 | `0x410004` | UART STATUS: bit 0 tx busy, bit 1 rx valid, bit 2 rx overrun (write 1 to clear) |
@@ -317,7 +317,8 @@ With AUDIO_CTRL off the engine sends silence.
 
 ## Boot
 
-1. **The boot ROM** (`bootrom/`, 2.3 KB of 4 KB) finds the SDRAM's read
+1. **The boot ROM** (`bootrom/`, 2.3 KB of the 3.75 KB before the build
+   information) finds the SDRAM's read
    capture point: for each capture cycle and edge (SDRAM_CFG) and every
    fourth of the IODELAYs' 128 steps, it writes a 7 KB pattern, flushes it
    from the data cache, reads it back, and keeps the middle of the longest
@@ -342,7 +343,7 @@ With AUDIO_CTRL off the engine sends silence.
 
 | Offset | Contents |
 |---|---|
-| `0x000000` | the FPGA's bitstream (907,418 bytes, uncompressed), boot ROM included; its user code (Gowin's default: the bitstream's checksum, so each layout's own) at `0xDD882`, after command `0x0A` at `0xDD87C`: the boot screen's FPGA row (`firmware/hello.c`, with the names of the known ones) |
+| `0x000000` | the FPGA's bitstream (907,418 bytes, uncompressed), boot ROM included; its 32-bit user code (our builds: the build information id; Gowin's default, older builds: the bitstream's checksum) at `0xDD880`, after command `0x0A` at `0xDD87C`: the boot screen's FPGA row (`firmware/hello.c`) |
 | `0x100000` | the firmware image (up to 512 KB) |
 | `0x200000` | a FAT disk image (up to 6 MB), read like the SD card when no card answers (`firmware/flashdisk.c`; written by `tools/mkdisk/mkdisk.sh`) |
 
@@ -465,10 +466,9 @@ polls it, switching between the ports once per millisecond frame.
 (D+), port 1 on pins 54 (D−) and 56 (D+), the SSPI configuration pins
 (`use_sspi_as_gpio`). Fit 15 kΩ resistors from D− and D+ to ground on each
 socket, as the USB spec asks of a host: without them a USB/PS-2 combo
-keyboard sometimes comes up in PS/2 mode and never answers. The boards
-here have none so far: a USB-only keyboard and mouse attached at power-on
-don't come up either (both lines read high, on both ports), while plugged
-in after the boot screen appears they work. A low-speed
+keyboard sometimes comes up in PS/2 mode and never answers. Even USB-only
+devices attached at power-on didn't come up without them (both lines read
+high while the FPGA configures); plugged in later they worked. A low-speed
 device pulls D− up, so the pulled-up pin tells which wire is D−
 (USB_DEBUG, `tools/usbdiag/usbstate`).
 
@@ -558,6 +558,33 @@ Everything goes into the SPI flash over JTAG: the bitstream at 0 (with the
 boot ROM inside it) and the firmware image at `0x100000`. The bitstream
 doesn't depend on the firmware, so a firmware change needs no synthesis.
 With two boards plugged in, pin openFPGALoader to one with `--busdev-num`.
+
+### Build information
+
+Every build writes 256 bytes into the end of the boot ROM, at `0x000F00`
+(`bootrom/gen_build_info.py`, run by `bootrom/Makefile`; the layout in
+`firmware/m20_build_info.h`): a magic number (`M20I`), a 32-bit id, the
+build time, the CPU, SDRAM and pixel clocks, feature bits (FPU, USB host,
+span counters), a hash of `rtl/VexiiRiscv.options`, and strings: what it
+is, the layout's name and settings, and core's `git describe --dirty`.
+
+- **The id** is a hash of the design's inputs (RTL, pins, constraints,
+  build options, the boot ROM's code) and the block's other fields, not the
+  build time: the same sources and layout give the same id. It's also the
+  bitstream's user code (`impl/build_id.tcl`, sourced by `build.tcl`), so
+  the copy in the flash carries it too. The boot screen's FPGA row shows
+  the running layout and id, and whether the flash holds the same one; the
+  log prints the whole block. A clock that disagrees with
+  `firmware/clock.h` shows the row as a warning (the generator also refuses to
+  build one).
+- **Naming the layout:** `LAYOUT=v9_S_44_1 ./build.sh --build`; without
+  it, the name is made from the settings (`44_1_2`: `clk_sys`'s
+  multiplier in `top.sdc`, the place and route options). `CORE_REV`
+  stands in for `git describe` in copies of core without git.
+- **No layout cost:** the boot ROM's contents don't take part in place and
+  route. A build with different ROM data placed and routed identically
+  (every Fmax, the timing paths, the cell count), so this block, or a
+  boot ROM change, needs no new layout search.
 
 **Before flashing a new design:** the SoC simulation passes
 (`sim/run_soc.sh`, also with `FW=fw_span`), timing is met with no negative

@@ -11,4 +11,7 @@ set_option -route_option 2
 set_option -use_mspi_as_gpio 1
 # USB port 1 is on SSPI configuration pins (54, 56).
 set_option -use_sspi_as_gpio 1
+# The bitstream's user code: the build information id (bootrom/Makefile
+# writes impl/build_id.tcl; without it, Gowin's default, the checksum).
+if {[file exists impl/build_id.tcl]} { source impl/build_id.tcl }
 run all

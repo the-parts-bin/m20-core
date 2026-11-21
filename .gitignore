@@ -6,6 +6,7 @@ impl/
 bootrom/bootrom.elf
 bootrom/bootrom.bin
 bootrom/bootrom.map
+bootrom/build_info.bin
 rtl/bootrom.v
 firmware/firmware.*
 sim/ufm_init.hex

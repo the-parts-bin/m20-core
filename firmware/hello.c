@@ -58,6 +58,7 @@ typedef struct VIDEO_IO {
 #include "assets.h"         // UI_* colours
 #include "m9b_map.h"
 #include "flashdisk.h"     // m20: the disk image in the SPI flash
+#include "m20_build_info.h" // m20: the build information in the boot ROM
 
 
 static void uart_putc(char c) {
@@ -335,11 +336,12 @@ static void irq_setup(void) {
 // layouts apart.
 // -------------------------------------------------------------------------
 // The bitstream in the flash (from 0) ends with its user code: command 0x0A,
-// 5 bytes 0, the code (Gowin's default: the bitstream's checksum, a
-// fingerprint of the layout; set_option -user_code sets another), then
-// 8 x FF and command 08. The GW2AR-18's uncompressed bitstream is always
-// 907418 bytes, so the command sits here. (What's in the flash: a
-// bitstream loaded over JTAG into the FPGA alone doesn't show.)
+// 3 bytes 0, the 32-bit code (Gowin's default: the bitstream's checksum in
+// the low 16 bits, a fingerprint of the layout; our builds set the build
+// information id, m20_build_info.h), then 8 x FF and command 08. The
+// GW2AR-18's uncompressed bitstream is always 907418 bytes, so the command
+// sits here. The running bitstream, wherever it came from, is described
+// by the build information block in the boot ROM; older ones have none.
 #define BIT_USERCODE 0xDD87Cu
 static const struct { uint16_t code; const char *name; } bit_known[] = {
     {0x876Cu, "t4_44_1"}, {0x3363u, "b00709b"}};
@@ -352,6 +354,131 @@ static void flash_read(uint32_t addr, uint8_t *buf, uint32_t n) {
     spi_xfer(addr);
     for (uint32_t i = 0; i < n; i++) buf[i] = (uint8_t)spi_xfer(0);
     SPI_CTRL = SPI_FLASH_OE;
+}
+
+static char *put_str(char *p, const char *t) { while (*t) *p++ = *t++; return p; }
+static char *put_hex(char *p, uint32_t v, int digits) {
+    for (int k = 4 * (digits - 1); k >= 0; k -= 4) *p++ = "0123456789ABCDEF"[(v >> k) & 15u];
+    return p;
+}
+static char *put_str_n(char *p, const char *t, uint32_t n) {   // a fixed-size field
+    for (uint32_t i = 0; i < n && t[i]; i++) *p++ = t[i];
+    return p;
+}
+
+// Unix seconds as "YYYY-MM-DD HH:MM UTC" (days to civil date: H. Hinnant)
+static char *put_time(char *p, uint32_t t) {
+    uint32_t days = t / 86400u, sec = t % 86400u;
+    uint32_t z = days + 719468u, era = z / 146097u, doe = z - era * 146097u;
+    uint32_t yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;
+    uint32_t doy = doe - (365u * yoe + yoe / 4u - yoe / 100u), mp = (5u * doy + 2u) / 153u;
+    uint32_t d = doy - (153u * mp + 2u) / 5u + 1u, m = mp < 10u ? mp + 3u : mp - 9u;
+    uint32_t y = yoe + era * 400u + (m <= 2u);
+    char n[16] = {(char)('0' + y / 1000u), (char)('0' + y / 100u % 10u), (char)('0' + y / 10u % 10u),
+                  (char)('0' + y % 10u), '-', (char)('0' + m / 10u), (char)('0' + m % 10u), '-',
+                  (char)('0' + d / 10u), (char)('0' + d % 10u), ' ',
+                  (char)('0' + sec / 36000u), (char)('0' + sec / 3600u % 10u), ':',
+                  (char)('0' + sec % 3600u / 600u), (char)('0' + sec % 600u / 60u)};
+    p = put_str_n(p, n, 16);
+    return put_str(p, " UTC");
+}
+
+static char *put_mhz(char *p, uint32_t hz) {   // e.g. 74.25
+    uint32_t khz = (hz + 500u) / 1000u, n = khz / 1000u, f = khz % 1000u;
+    char d[12]; int i = 0;
+    do { d[i++] = (char)('0' + n % 10u); n /= 10u; } while (n);
+    while (i) *p++ = d[--i];
+    if (f) {
+        *p++ = '.';
+        *p++ = (char)('0' + f / 100u);
+        if (f % 100u) { *p++ = (char)('0' + f / 10u % 10u); if (f % 10u) *p++ = (char)('0' + f % 10u); }
+    }
+    return p;
+}
+
+// The FPGA row and log lines: the running bitstream (the boot ROM's build
+// information) and the one in the flash (its user code).
+static void fpga_info(int uc_ok, uint32_t code) {
+    // (the address through asm: GCC takes addresses below 4 KB for null)
+    uintptr_t a = M20_BUILD_INFO;
+    __asm__("" : "+r"(a));
+    uint32_t w[sizeof(struct m20_build_info) / 4u];
+    for (uint32_t i = 0; i < sizeof w / 4u; i++) w[i] = ((const volatile uint32_t *)a)[i];
+    struct m20_build_info b;
+    __builtin_memcpy(&b, w, sizeof b);
+    int have = b.magic == M20_BUILD_INFO_MAGIC && b.version >= 1u;
+    const char *name = 0;
+    for (uint32_t i = 0; i < sizeof bit_known / sizeof bit_known[0]; i++)
+        if (uc_ok && bit_known[i].code == code) name = bit_known[i].name;
+    char s[64], *p = s;
+    uint32_t colour = UI_TEXT;
+    if (have) {
+        // "v9_S_44_1 2AFBD657, in flash" or "..., flash: 0000F97D"
+        p = put_str_n(p, b.layout, sizeof b.layout);
+        *p++ = ' ';
+        p = put_hex(p, b.id, 8);
+        if (uc_ok && code == b.id) {
+            p = put_str(p, ", in flash");
+        } else if (uc_ok) {
+            p = put_str(p, ", flash: ");
+            p = name ? put_str(p, name) : put_hex(p, code, 8);
+        } else {
+            p = put_str(p, ", flash: none");
+        }
+        if (b.cpu_hz != CLOCK_HZ) colour = UI_WARN;   // the firmware's clock is wrong
+    } else if (uc_ok) {
+        p = put_str(p, "bitstream ");
+        p = put_hex(p, code, code >> 16 ? 8 : 4);
+        if (name) { p = put_str(p, " ("); p = put_str(p, name); *p++ = ')'; }
+        p = put_str(p, " in flash");
+    } else {
+        p = put_str(p, "no bitstream user code in flash");
+        colour = UI_WARN;
+    }
+    *p = 0;
+    boot_sys(SYS_FPGA, s, colour);
+    if (have) {
+        char l[200];
+        p = put_str(l, "fpga: running ");
+        p = put_str_n(p, b.name, sizeof b.name);
+        p = put_str(p, ", id ");
+        p = put_hex(p, b.id, 8);
+        p = put_str(p, ", layout ");
+        p = put_str_n(p, b.layout, sizeof b.layout);
+        p = put_str(p, " (");
+        p = put_str_n(p, b.pnr, sizeof b.pnr);
+        p = put_str(p, "), core ");
+        p = put_str_n(p, b.rev, sizeof b.rev);
+        p = put_str(p, ", built ");
+        p = put_time(p, b.time);
+        *p = 0;
+        uart_puts(l);
+        p = put_str(l, "\nfpga: clk_cpu ");
+        p = put_mhz(p, b.cpu_hz);
+        p = put_str(p, " MHz, clk_sys ");
+        p = put_mhz(p, b.sys_hz);
+        p = put_str(p, " MHz, pixel ");
+        p = put_mhz(p, b.pix_hz);
+        p = put_str(p, " MHz; FPU ");
+        p = put_str(p, b.features & M20_FEAT_FPU ? "yes" : "no");
+        p = put_str(p, ", USB host ");
+        p = put_str(p, b.features & M20_FEAT_USB ? "yes" : "no");
+        p = put_str(p, ", span counters ");
+        p = put_str(p, b.features & M20_FEAT_SPAN_STATS ? "yes" : "no");
+        p = put_str(p, "; CPU options ");
+        p = put_hex(p, b.cpu_opts, 8);
+        *p = 0;
+        uart_puts(l);
+        if (b.cpu_hz != CLOCK_HZ) {
+            uart_puts("\nfpga: WARNING: this firmware was built for clk_cpu ");
+            uart_putdec(CLOCK_HZ);
+            uart_puts(" Hz");
+        }
+        uart_puts("\n");
+    }
+    uart_puts("fpga: ");
+    uart_puts(s);
+    uart_puts("\n");
 }
 
 static void spi_flash_test(void) {
@@ -370,29 +497,10 @@ static void spi_flash_test(void) {
     flash_read(BIT_USERCODE, uc, sizeof uc);
     SPI_CTRL = 0;   // release the pins (the FPGA's MSPI pins)
     int uc_ok = uc[0] == 0x0Au && uc[16] == 0x08u;
-    for (uint32_t i = 1; i < 6u; i++) uc_ok = uc_ok && uc[i] == 0;
+    for (uint32_t i = 1; i < 4u; i++) uc_ok = uc_ok && uc[i] == 0;
     for (uint32_t i = 8; i < 16u; i++) uc_ok = uc_ok && uc[i] == 0xFFu;
-    uint32_t code = (uint32_t)uc[6] << 8 | uc[7];
-    {
-        char s[48], *p = s;
-        const char *name = 0;
-        for (uint32_t i = 0; i < sizeof bit_known / sizeof bit_known[0]; i++)
-            if (bit_known[i].code == code) name = bit_known[i].name;
-        if (uc_ok) {
-            for (const char *t = "bitstream "; *t; t++) *p++ = *t;
-            for (int k = 12; k >= 0; k -= 4) *p++ = "0123456789ABCDEF"[(code >> k) & 15u];
-            if (name) { *p++ = ' '; *p++ = '('; while (*name) *p++ = *name++; *p++ = ')'; }
-            for (const char *t = " in flash"; *t; t++) *p++ = *t;
-        } else {
-            for (const char *t = "no bitstream user code in flash"; *t; t++) *p++ = *t;
-        }
-        *p = 0;
-        boot_sys(SYS_FPGA, s, uc_ok ? UI_TEXT : UI_WARN);
-        uart_puts("fpga: ");
-        uart_puts(s);
-        uart_puts("\n");
-    }
-
+    uint32_t code = (uint32_t)uc[4] << 24 | (uint32_t)uc[5] << 16 | (uint32_t)uc[6] << 8 | uc[7];
+    fpga_info(uc_ok, code);
     uart_puts("spi flash: JEDEC id 0x");
     uart_puthex32(id);
     uart_puts(id == 0xEF4017u ? " (W25Q64), first bytes:" : " (unexpected), first bytes:");
