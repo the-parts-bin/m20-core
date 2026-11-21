@@ -915,9 +915,9 @@ module span_engine #(parameter ZB = 5, parameter TB = 7, parameter PF = 1) (
                    zdirty == 0 && !zw_v;
   wire sys_busy = !(idle_work && bufs_idle && !m_busy);
   assign busy = sys_busy || !f_empty;
-  // (the counters only with SPAN_STATS, for profiling builds: else they
-  // read 0)
-`ifdef SPAN_STATS
+  // (the counters are always built; define SPAN_STATS_NEVER to leave
+  // them out, and they read 0)
+`ifndef SPAN_STATS_NEVER
   always @(posedge cpu_clk) begin
     if (cpu_rst) begin
       stat_pixels <= 32'd0;

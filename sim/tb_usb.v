@@ -7,6 +7,9 @@
 //   SIM_MS     length
 //   UNPLUG     unplug port 0's device at 500 ms, plug it back at 600 ms
 //   RST        hold port 1 in reset from 700 to 705 ms
+//   FORGET     port 0's device loses its address and configuration at
+//              400 ms, attached all along (no SE0: a device that reset
+//              itself); the host must find that out and enumerate it again
 // Checks: device types, every report the host takes against what the device
 // sent, reports keep coming, and the longest time without a keep-alive on
 // each port (a device suspends after 3 ms).
@@ -87,6 +90,7 @@ module tb;
   end
 
   integer acked_mid [0:1];
+  integer acked_forget = 0;
   initial begin
     #1000 rst_n = 2'b11;
 `ifdef UNPLUG
@@ -95,6 +99,12 @@ module tb;
     #100e6;
     dev0.attached = 1; $display("%0t ms: port 0 plugged in", $realtime / 1e6);
     t_typ0 = -1;
+`endif
+`ifdef FORGET
+    #(400e6 - $realtime);
+    dev0.addr = 0; dev0.addr_pending = 0; dev0.configured = 0;
+    acked_forget = dev0.reports_acked; t_typ0 = -1;
+    $display("%0t ms: port 0's device forgot its address", $realtime / 1e6);
 `endif
 `ifdef RST
     #(700e6 - $realtime);
@@ -110,6 +120,9 @@ module tb;
       `K0, typ0, t_typ0, dev0.reports_acked, ok[0], bad[0], other[0], dev0.naks, dev0.bus_resets, dev0.max_gap / 1e6);
     $display("port 1 (kind %0d): type %0d at %0.1f ms, reports ACKed %0d, host ok %0d bad %0d other %0d, NAKs %0d, bus resets %0d, longest keep-alive gap %0.3f ms",
       `K1, typ1, t_typ1, dev1.reports_acked, ok[1], bad[1], other[1], dev1.naks, dev1.bus_resets, dev1.max_gap / 1e6);
+`ifdef FORGET
+    $display("port 0: reports ACKed after it forgot: %0d", dev0.reports_acked - acked_forget);
+`endif
     $finish;
   end
 endmodule

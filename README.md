@@ -128,22 +128,24 @@ count CPU cycles (60 MHz). Software takes the numbers from
 clock. A program built for another clock rate prints garbage and can
 boot-loop: that's not a hardware fault.
 
-**Timing.** The current layout, t4_44_1 (`top.sdc` constrains `clk_sys`
+**Timing.** The current layout, v9_S_44_1 (`top.sdc` constrains `clk_sys`
 to 27 × 44 / 9 = 132 MHz, `place_option` 1, `route_option` 2,
-`build.tcl`): `clk_cpu` 66.0 MHz against 60, `clk_sys` 125.7 against 120,
-`clk_pix` 109.4 against 74.25, `clk_usb` 101.2. Logic 87% (17997/20736;
+`build.tcl`): `clk_cpu` 64.7 MHz against 60, `clk_sys` 154.0 against 120,
+`clk_pix` 104.2 against 74.25, `clk_usb` 110.3. Logic 87% (17866/20736;
 CLS 94%), registers 56%, BSRAM 40/46, DSP 13/24. Fmax swings by several
 MHz between near-identical builds: check the timing summary after every
 build, and never keep a build with negative slack.
 
 **60 MHz and layouts.** Whether a 60/120 MHz build runs right depends on
 its layout more than on its timing report: layouts that met timing have
-drawn wrong frames in the frame-hash timedemo, or trapped (Notes). So an
-RTL change needs a layout search: a few overconstraint variants of
-`clk_sys` in `top.sdc` and `place_option`s, the ones that meet timing
-hash-tested twice on both boards, then a moving soak. t4_44_1 passed the
-hash test on both boards and 10-minute Quake soaks, but has no margin: at
-61.5 MHz it trapped, at 63 MHz it didn't start.
+drawn wrong frames in the frame-hash timedemo, or trapped (Notes), and
+failing layouts have reported up to 69 MHz. So an RTL change needs a
+layout search: a few overconstraint variants of `clk_sys` in `top.sdc`
+and `place_option`s, then for each one that meets timing, on both boards:
+the hash timedemo twice, Tomb Raider drawn by the CPU alone, and a new
+game in Descent and in System Shock; then a moving soak. v9_S_44_1
+passed all of that and a 20-minute soak (Quake attract, Tomb Raider
+title demos); 2 of the 17 layouts of this design that met timing did.
 
 ### HDMI clock
 
@@ -193,7 +195,7 @@ any access at or above 16 MB traps). Software takes the map from
 | `0x490000`–`0x49003C` | SPAN_CMD: a write to `0x490000 + 4r` pushes register r's value into the span engine's FIFO (r = 0: a span); it waits while the FIFO is full |
 | `0x490040`–`0x49004C` | SPAN_FB_BASE, SPAN_FB_STRIDE, SPAN_ZB_BASE, SPAN_ZB_STRIDE (SDRAM byte offsets; the stride in pixels; the z buffer has the frame's stride, ZB_BASE − FB_BASE a multiple of 2 KB, and ZB_STRIDE only says whether there's z: 0 none written) |
 | `0x490050` | SPAN_STATUS: bit 31 busy (queued, drawing or not yet written), bits 9:0 FIFO entries used |
-| `0x490054`–`0x49005C` | SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES: counters (pixels drawn, texel cache misses, CPU cycles busy; only in builds with `SPAN_STATS` defined for `rtl/span_engine.v`, else they read 0) |
+| `0x490054`–`0x49005C` | SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES: counters (pixels drawn, texel cache misses, CPU cycles busy; always built; with `SPAN_STATS_NEVER` defined for `rtl/span_engine.v` they're left out and read 0) |
 | `0x490060`, `0x490064` | SPAN_PAL_INDEX, SPAN_PAL_DATA: the engine's palettes, RGB888, two banks (index 0..511, bank 1 from 256; a write to DATA sets one entry and counts the index up) |
 | `0x490068` | SPAN_ZTEST: bit 0 the depth test, bit 1 texel 0 not drawn (with the test) |
 
@@ -463,7 +465,10 @@ polls it, switching between the ports once per millisecond frame.
 (D+), port 1 on pins 54 (D−) and 56 (D+), the SSPI configuration pins
 (`use_sspi_as_gpio`). Fit 15 kΩ resistors from D− and D+ to ground on each
 socket, as the USB spec asks of a host: without them a USB/PS-2 combo
-keyboard sometimes comes up in PS/2 mode and never answers. A low-speed
+keyboard sometimes comes up in PS/2 mode and never answers. The boards
+here have none so far: a USB-only keyboard and mouse attached at power-on
+don't come up either (both lines read high, on both ports), while plugged
+in after the boot screen appears they work. A low-speed
 device pulls D− up, so the pulled-up pin tells which wire is D−
 (USB_DEBUG, `tools/usbdiag/usbstate`).
 
@@ -478,7 +483,10 @@ sums of the mouse's motion). Each report sets IRQ bit 3.
 
 - **Watchdog:** only a reply that has begun counts (a device that never
   answered hung the core for good); it is cleared by the core's reset and
-  releases the bus when it fires.
+  releases the bus when it fires. On the m20 it also clears the port's
+  connected flag, so a device that stops answering without a disconnect
+  (no SE0) is enumerated again rather than polled forever (`sim/run_usb.sh`,
+  `forget`). It doesn't help at power-on (Wiring).
 - **Raw report bytes:** bytes 0-5 of the last report are kept as they
   came, whatever the device, and software decodes them.
 - **Smaller:** the 1 ms frame timer is outside, the watchdog counts frames,

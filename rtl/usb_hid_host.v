@@ -263,7 +263,12 @@ module ukp(
         end else if (wdt_fire | abort) begin
             // !! WDT ON (m9b: and release the bus), or the transaction timeout
             pc <= 0; ug[act] <= 0; mbit <= 0; state <= S_OPCODE; inst_ready <= 0; xfer <= 0;
-            if (wdt_fire) begin if (act) wdt1 <= 0; else wdt0 <= 0; end
+            // m20: the watchdog also forgets the connection, so the program
+            // enumerates the device again: with conn set it goes straight
+            // to polling (pc 5: bc conn 168) and only a disconnect (SE0)
+            // brought it back, so a device that stopped answering (all of
+            // them after a power cycle) needed replugging
+            if (wdt_fire) begin if (act) wdt1 <= 0; else wdt0 <= 0; conn <= 0; end
         end else if (swap) begin
             pc <= spc; wpc <= swpc; wk <= swk; conn <= sconn;
             spc <= pc; swpc <= wpc; swk <= wk; sconn <= conn;
