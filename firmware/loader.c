@@ -211,6 +211,11 @@ void loader_start(uint32_t addr, uint32_t len) {
     IRQ_ENABLE = 0;
     AUDIO_CTRL = 0;
     VIDEO_CTRL = 0;
+    // The span engine's SPAN_ZTEST (depth test, texel 0 skipped) back to its
+    // power-up 0: no reset clears it (rtl/span_engine.v), and a program that
+    // never sets it (Descent, System Shock: no z) had the engine writing
+    // depths into its memory after one that left it on (Quake, TRX)
+    *(volatile uint32_t *)0x490068u = 0;
     for (uint32_t x = addr & ~63u; x < addr + len; x += 64u)
         asm volatile("cbo.clean (%0)" :: "r"(x) : "memory");
     asm volatile("fence.i" ::: "memory");
