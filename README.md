@@ -24,8 +24,8 @@ chip; the names in the software (`m9b_map.h`, `M9B_PSRAM_BASE`, `m9b.ld`,
   at 1× or doubled horizontally, with a per-line scroll offset.
 - **Span engine:** Quake's span drawing in hardware (perspective-correct
   texturing, z, lighting from a lightmap, RGB565 output), fed through a
-  command FIFO (Span engine). Used by Quake, OpenLara, Descent and System
-  Shock.
+  command FIFO (Span engine). Used by Quake, Tomb Raider (TRX), Descent
+  and System Shock.
 - **Audio:** 48 kHz 16-bit stereo in the HDMI data islands, played from
   two 1 KB halves that the CPU refills on interrupt.
 - **Interrupts:** vertical blank, and one per audio half finished, and
@@ -47,11 +47,12 @@ uses, or was built from:
 
 | Part | Upstream | Version | Here |
 |---|---|---|---|
-| CPU | [SpinalHDL/VexiiRiscv](https://github.com/SpinalHDL/VexiiRiscv) (Charles Papon) | upstream `9f70315` plus our options, from the fork [the-parts-bin/m9b-VexiiRiscv](https://github.com/the-parts-bin/m9b-VexiiRiscv), branch `m20` at `9e67a48` | `rtl/VexiiRiscv.v`, generated (`rtl/VexiiRiscv.options`, Notes) |
+| CPU | [SpinalHDL/VexiiRiscv](https://github.com/SpinalHDL/VexiiRiscv) (Charles Papon) | upstream `9f70315` plus our options, from the fork [the-parts-bin/m9b-VexiiRiscv](https://github.com/the-parts-bin/m9b-VexiiRiscv), generated at `9e67a48` on branch `m20` (later commits add only the unused `--fpu-relaxed-int` and generator scripts) | `rtl/VexiiRiscv.v`, generated (`rtl/VexiiRiscv.options`, Notes) |
 | HDMI encoder | [hdl-util/hdmi](https://github.com/hdl-util/hdmi) (Sameer Puri) | | `rtl/hdmi/` |
 | USB host | [nand2mario/usb_hid_host](https://github.com/nand2mario/usb_hid_host) (based on hi631's work) | `678b013` | `rtl/usb_hid_host*` |
 | FAT filesystem | [FatFs](https://elm-chan.org/fsw/ff/) (ChaN) | R0.16 | `firmware/fatfs/` |
-| Boot screen font | Pixel Operator (Jayvee Enaguas) | | `firmware/fonts/` |
+| Boot screen font | Pixel Operator (Jayvee Enaguas) | | `firmware/clock.h`, `firmware/m9b_map.h`, `firmware/m20_build_info.h` | the CPU clock and the dividers made from it, the memory map, the build information block (shared with the programs and the boot ROM) |
+| `firmware/fonts/` |
 | Programs' linker script | [picolibc](https://github.com/picolibc/picolibc)'s `picolibcpp.ld` | 1.8.10 | `runtime/m9b.ld` |
 | Music renderer | [Wohlstand/libADLMIDI](https://github.com/Wohlstand/libADLMIDI) | `ef98fab` (fetched by `tools/midirender/build.sh`) | `tools/midirender/` |
 | PLLs, block RAM wrappers | Gowin's IP generator | | `rtl/gowin_*/` |
@@ -81,7 +82,8 @@ on the Tang Nano 20K.
 | `rtl/VexiiRiscv.v`, `rtl/VexiiRiscv.options` | the CPU, generated (MIT, `VexiiRiscv.LICENSE`), and how |
 | `rtl/gowin_*/` | Gowin primitives' wrappers: the two PLLs and the dual-port block RAM |
 | `rtl/top.sdc`, `top.cst` | timing constraints and pins |
-| `bootrom/` | the boot ROM's program (SDRAM check, firmware copy) |
+| `bootrom/` | the boot ROM's program (SDRAM check, firmware copy), and `gen_build_info.py`, the build information at its end (Build information) |
+| `build.sh`, `build.tcl`, `m20.gprj` | the build (Building): boot ROM, firmware, synthesis and place and route; `impl/build_id.tcl`, written by the boot ROM's Makefile, sets the user code |
 | `firmware/` | `hello.c` (boot tests, benchmarks, start-up chime), `boot.c` (boot screen and SD program browser), `loader.c` (serial loader), `sd.c`, `flashdisk.c`, `diskio.c` + FatFs, `span_core.h` (the span engine's reference model), `span_emu.c` (the engine emulated, for PC builds), `m20_image.h` + `mkimage.py` (the firmware image in the flash) |
 | `firmware/fonts/` | Pixel Operator regular and bold (CC0 1.0): the boot screen's font |
 | `runtime/` | what the programs link with: `syscalls.c` (picolibc's system calls: console on the UART, files on the SD card or flash disk through FatFs), `trap_entry.S` and `trap.c` (interrupts, misaligned loads/stores emulated, the PC-sampling profiler, trap reports), `string.c` (`memcpy`/`memmove`/`memset` with `cbo.zero`), `shot.c` (screenshots over the UART), `m9b.ld` (the memory map) |
@@ -165,7 +167,9 @@ outputs drive 12 mA.
 
 Addresses are 24 bits (the CPU is generated with `--physical-width 24`:
 any access at or above 16 MB traps). Software takes the map from
-`firmware/m9b_map.h` (all the ports build with `-I core/firmware`).
+`firmware/m9b_map.h` (all the ports build with `-I core/firmware`), apart
+from the span engine's registers, which each port defines (Quake's
+`port/span_hw.h`, the other ports' `m20_hw.h`).
 
 | Address | Device |
 |---|---|
@@ -173,7 +177,7 @@ any access at or above 16 MB traps). Software takes the map from
 | `0x800000`–`0xFFFFFF` | SDRAM (8 MB, cached): programs load from `0x800000` (up to 7 MB); the firmware runs at `0xF00000`, its boot screen framebuffer is at `0xF80000` and its data and stack at `0xFE0000`–`0xFFFFFF`, all free once a program runs |
 | `0x410000` | UART DATA: write sends a byte; read returns `{tx_busy, rx_valid, rx_data[7:0]}` and takes the byte from the receive FIFO |
 | `0x410004` | UART STATUS: bit 0 tx busy, bit 1 rx valid, bit 2 rx overrun (write 1 to clear) |
-| `0x410008` | UART DIV: bit period in CPU cycles (reset 469 = 115200 baud; 59 = 921600, 18 = 3 M) |
+| `0x410008` | UART DIV: bit period in CPU cycles (reset 521 = 115200 baud at 60 MHz; 65 = 921600, 20 = 3 M) |
 | `0x420000`–`0x4217FF` | video RAM (palette and line table from `0x800`; 32-bit word writes only) |
 | `0x430000` | VIDEO_CTRL: bit 0 video enable |
 | `0x430004` | IRQ_PENDING: bit 0 vblank, bit 1 audio half A done, bit 2 half B done, bit 3 USB report (write 1 to clear) |
@@ -191,13 +195,13 @@ any access at or above 16 MB traps). Software takes the map from
 | `0x460000`–`0x460014` | USB port 0: STATUS, KEYS, KEYS2, MOUSE, DEBUG, MOUSE_POS (USB host) |
 | `0x460020`–`0x460034` | USB port 1, the same |
 | `0x470000`–`0x470010` | PERF: L1 bus counters (only in builds with `PERF_COUNTERS`) |
-| `0x480000` | SDRAM_CFG: bits 5:4 extra read capture delay (reset 1; the boot ROM checks which works); write bit 8 re-runs the SDRAM's init sequence; read bit 16 init done |
+| `0x480000` | SDRAM_CFG: bits 5:4 extra read capture delay (reset 1), bit 6 capture on the falling edge, bits 18:16 the read IODELAYs' setting, bits 9 and 10 the phase alignment (the boot ROM sweeps the capture: Read capture); write bit 8 re-runs the SDRAM's init sequence; read bit 16 init done |
 | `0x490000`–`0x49003C` | SPAN_CMD: a write to `0x490000 + 4r` pushes register r's value into the span engine's FIFO (r = 0: a span); it waits while the FIFO is full |
 | `0x490040`–`0x49004C` | SPAN_FB_BASE, SPAN_FB_STRIDE, SPAN_ZB_BASE, SPAN_ZB_STRIDE (SDRAM byte offsets; the stride in pixels; the z buffer has the frame's stride, ZB_BASE − FB_BASE a multiple of 2 KB, and ZB_STRIDE only says whether there's z: 0 none written) |
 | `0x490050` | SPAN_STATUS: bit 31 busy (queued, drawing or not yet written), bits 9:0 FIFO entries used |
 | `0x490054`–`0x49005C` | SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES: counters (pixels drawn, texel cache misses, CPU cycles busy; always built; with `SPAN_STATS_NEVER` defined for `rtl/span_engine.v` they're left out and read 0) |
 | `0x490060`, `0x490064` | SPAN_PAL_INDEX, SPAN_PAL_DATA: the engine's palettes, RGB888, two banks (index 0..511, bank 1 from 256; a write to DATA sets one entry and counts the index up) |
-| `0x490068` | SPAN_ZTEST: bit 0 the depth test, bit 1 texel 0 not drawn (with the test) |
+| `0x490068` | SPAN_ZTEST: bit 0 the depth test, bit 1 texel 0 not drawn (with the test). Only power-up clears it, not a reset (the button, the reset string): the firmware's loader writes 0 before starting each program, and a program that relies on it should write it |
 
 The I/O region (`0x400000`–`0x7FFFFF`) is uncached and goes through the
 CPU's cacheless data bus. The single interrupt goes to the machine
@@ -232,7 +236,7 @@ buffer DMA writes must not have stale lines in the cache.
 A line fetches at most 7 blocks (1792 bytes, one of them for a scroll
 offset that straddles a block): up to 1536 bytes of pixels, 768 pixels at
 16 bpp. So the usual screens are 640 × 360 at 16 bpp, 2× (Quake,
-OpenLara, Descent), or 8 bpp lines doubled; a 320-wide screen is doubled
+TRX, Descent), or 8 bpp lines doubled; a 320-wide screen is doubled
 once more by the program's copy, and rows are repeated by pointing several
 lines at the same row.
 
@@ -303,8 +307,9 @@ stale z cache line, and z buffers the engine can't address (below).
   it drops, all pixels are in SDRAM.
 
 The texel cache suits Quake's surface cache and 64-wide textures (Descent:
-under 1% misses); textures read across their rows miss much more (OpenLara's
-256-wide pages, Shock's 128 × 128 floors: 10-40%).
+under 1% misses); textures read across their rows miss much more (Tomb
+Raider's 256-wide pages, which TRX stores as 8 × 8 tiles for it, and
+Shock's 128 × 128 floors: 10-40%, measured with OpenLara and Shock).
 
 ## Audio
 
@@ -358,7 +363,7 @@ The microSD slot is on pins 81 (CS#/DAT3), 82 (MOSI/CMD), 83 (SCLK), 84
 (MISO/DAT0), sharing the SPI master with the flash (SPI_CTRL bit 1 is its
 CS). The driver (`firmware/sd.c`) initializes in SPI mode at 400 kHz
 (CMD0, CMD8, ACMD41 with CS released between tries, CMD58), then switches
-to 30 MHz and, with CMD6, to High Speed. Test cards: 59.6 GB SDXC, exFAT,
+to 15 MHz and, with CMD6, to High Speed at 30 MHz. Test cards: 59.6 GB SDXC, exFAT,
 128 KB clusters.
 
 **Reading:** `sd_read()` always uses CMD18 and leaves it running, so a
@@ -436,8 +441,10 @@ system like the reset button, as long as the UART is at 115200 baud.
 **Protocol** (`firmware/loader.h`): the firmware matches `\x1bM9BLOAD` and
 a divider byte, answers `READY` and switches rate; frames of up to 2048
 bytes with a Fletcher-style checksum follow, answered `K` or `N`; after
-the last block the board cleans the loaded range from the cache, runs
-`fence.i` and jumps.
+the last block the board stops interrupts, audio, video and any SD read,
+clears SPAN_ZTEST (which no reset clears), cleans the loaded range from
+the cache, runs `fence.i` and jumps (`loader_start`, also used by the boot
+screen's browser).
 
 **The BL616** (the board's USB bridge; it emulates an FT2232: interface 0
 JTAG, interface 1 the UART on pins 69/70):
@@ -517,12 +524,13 @@ the microcode's time per port), `usbbus` (every bus change for 600 ms),
   up to about 2.3 ns (SDRAM_CFG). The boot ROM sweeps all of it and keeps
   the middle of the longest passing run, printing the map:
   ```
-  sdram: +1.0 ###############bb...............
+  sdram: +1.0 ####abb.........................
   sdram: +1.5 ################################
-  sdram: +2.0 ...........................#####
-  sdram: read +1.5, delay 64 (window 128 steps)
+  sdram: +2.0 ................a###############
+  sdram: read +1.5, delay 40 (window 128 steps)
   ```
-  (both boards, 2026-11-14: the window is about 8.4 of the cycle's 9.26 ns).
+  (at 120 MHz, an 8.33 ns cycle; at 108 MHz on 2026-11-14 the window was
+  about 8.4 of the cycle's 9.26 ns).
   The rising edge alone (+1.0, the only one of the four cycles that
   passed) left about 1 ns on the early side, which a warm board lost now
   and then: single bits of fetched instructions read as 0, illegal
@@ -585,6 +593,9 @@ is, the layout's name and settings, and core's `git describe --dirty`.
   route. A build with different ROM data placed and routed identically
   (every Fmax, the timing paths, the cell count), so this block, or a
   boot ROM change, needs no new layout search.
+- **Limits:** the boot ROM's code must end before `0xF00`
+  (`bootrom/link.ld` stops the link otherwise), and it is rebuilt when
+  `firmware/clock.h` changes (its timings and messages use `CLOCK_HZ`).
 
 **Before flashing a new design:** the SoC simulation passes
 (`sim/run_soc.sh`, also with `FW=fw_span`), timing is met with no negative
@@ -652,7 +663,10 @@ own.
   game within minutes (traps at impossible places next to FP
   instructions), passing every simulation. `rtl/VexiiRiscv.options` has
   the generator command and what was tried and not used
-  (`--fpu-ignore-subnormal`, performance counters).
+  (`--fpu-ignore-subnormal`, performance counters). The fork also has
+  `--fpu-relaxed-int` (FP compare, class and `fmv.x.w` writing integers a
+  stage later: 1.3 MHz more reported Fmax, 0.3-0.8% slower) and
+  `--blackbox-byte-enables`, neither used.
 - **Intermittent faults:** a clean run proves little. Compare binaries
   with `cmp` before trusting an A/B, count several runs, use Quake's
   frame-hash timedemo rather than "it ran", and suspect software too:

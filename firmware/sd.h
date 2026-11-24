@@ -14,7 +14,7 @@
 #define SPI_CS_SD    (1u << 1)
 #define SPI_FLASH_OE (1u << 4)   // drive the flash pins (MSPI: release when done)
 #define SPI_BUSY     (1u << 8)
-// SPI_DIV bits above div: SCLK = CPU clock (36 MHz, the SD card only), its
+// SPI_DIV bits above div: SCLK = CPU clock (the m9b's 36 MHz; off in the m20's bitstream), its
 // phase, and where MISO is sampled (see rtl/spi.v, README SD card).
 #define SPI_DIV_FAST        (1u << 8)
 #define SPI_DIV_FAST_INV    (1u << 9)    // SCLK high in the first half of the cycle
@@ -35,7 +35,7 @@ typedef struct {
     uint32_t ocr;
     uint32_t sectors;         // capacity from the CSD (v2 only), 512-byte sectors
     uint8_t  block_addr;      // SDHC/SDXC: sector addressing
-    uint8_t  high_speed;      // switched to High Speed (CMD6), SPI at 36 MHz
+    uint8_t  high_speed;      // switched to High Speed (CMD6), SPI at CLOCK_HZ / 2 (30 MHz)
 } sd_info_t;
 
 // Initializes the card (400 kHz, then 18 MHz, or 36 MHz once switched to

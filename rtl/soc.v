@@ -24,7 +24,7 @@
 //                                 bit 2 rx overrun (write 1 to clear)
 //       0x410008                : UART_DIV    bit period in cpu_clk cycles
 //                                 (60 MHz: 521 = 115200 baud, the reset
-//                                 value; 36: 1.5 M, 18: 3 M)
+//                                 value; 40: 1.5 M, 20: 3 M)
 //       0x420000   - 0x4217FF   : video RAM (word writes only; see vram.v)
 //       0x430000                : VIDEO_CTRL  bit 0: video enable
 //       0x430004                : IRQ_PENDING bit 0: vertical blank,
@@ -38,7 +38,7 @@
 //                                 1 KB of samples; writing one DMAs it
 //                                 into that half
 //       0x430018                : VIDEO_HWIN  bits 10:0 first column, 26:16
-//                                 end column of 2x lines (reset 40, 680)
+//                                 end column of 2x lines (reset 0, 1280)
 //       0x440000   - 0x44000C   : video x_cnt, y_cnt, frame_cnt, clock_cnt
 //       0x450000                : SPI_DATA    write: send a byte; read: the
 //                                 last byte received
@@ -48,17 +48,17 @@
 //                                 SCLK/MOSI go to the SD card unless the
 //                                 flash is selected.
 //       0x450008                : SPI_DIV     SCLK = 60 MHz / (2 (div + 1));
-//                                 reset 67, 397 kHz
+//                                 reset 75, 395 kHz
 //       0x45000C                : SPI_STREAM  read: waits for the transfer,
 //                                 returns its last 32 bits (first byte in
 //                                 7:0) and starts a 32-bit transfer of
 //                                 ones; write: starts one
 //       0x45001C                : SPI_LAST    read: the same, without
 //                                 starting another
-//       0x460000   - 0x460014   : USB port 0 (pins 25/26), see usb_port.v:
+//       0x460000   - 0x460014   : USB port 0 (pins 41/42), see usb_port.v:
 //                                 STATUS, KEYS, KEYS2, MOUSE, DEBUG,
 //                                 MOUSE_POS
-//       0x460020   - 0x460034   : USB port 1 (pins 27/28), the same
+//       0x460020   - 0x460034   : USB port 1 (pins 54/56), the same
 //     (a report on either port sets IRQ bit 3)
 //       0x470000   - 0x470010   : PERF        free-running counters: CPU
 //                                 cycles with a data L1 / fetch L1 bus
@@ -71,8 +71,13 @@
 //       0x490040   - 0x49004C   : SPAN_FB_BASE, SPAN_FB_STRIDE,
 //                                 SPAN_ZB_BASE, SPAN_ZB_STRIDE (pixels)
 //       0x490060, 0x490064      : SPAN_PAL_INDEX, SPAN_PAL_DATA (the
-//                                 engine's palette, 256 x RGB888: an
-//                                 entry a write, the index counting up)
+//                                 engine's palettes, RGB888, two banks:
+//                                 index 0..511, an entry a write, the
+//                                 index counting up)
+//       0x490068                : SPAN_ZTEST  bit 0 the depth test, bit 1
+//                                 texel 0 not drawn; cleared only at
+//                                 power-up, not by a reset (the firmware's
+//                                 loader writes 0 before each program)
 //       0x490050                : SPAN_STATUS bit 31 busy, bits 9:0 FIFO
 //                                 entries used
 //       0x490054   - 0x49005C   : SPAN_PIXELS, SPAN_MISSES, SPAN_CYCLES
@@ -82,8 +87,9 @@
 //                                 delay, cycles (reset 1), bit 6 half a
 //                                 cycle more (the falling edge), bits
 //                                 18:16 the read data's IODELAYs {value,
-//                                 down, dynamic} (the boot ROM sweeps);
-//                                 write bit 8: re-run the SDRAM's init
+//                                 down, dynamic} (the boot ROM sweeps),
+//                                 bits 9, 10 the phase alignment (off,
+//                                 select); write bit 8: re-run the SDRAM's init
 //                                 sequence; read bit 16: init done
 //
 // Clocks: the CPU and its buses on cpu_clk (60 MHz, system_clk / 2), the

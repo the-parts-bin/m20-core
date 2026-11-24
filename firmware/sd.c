@@ -146,24 +146,24 @@ int sd_init(sd_info_t *info) {
 #ifndef SD_HS_DIV
 #define SD_HS_DIV 0
 #endif
-    // m20: CLOCK_HZ / 4, 13.5 MHz (SPI mode allows 25; CLOCK_HZ / 2 would
-    // be 27). Not tried with a card yet.
+    // m20: CLOCK_HZ / 4, 15 MHz (SPI mode allows 25; CLOCK_HZ / 2 would
+    // be 30).
     SPI_DIV = 1;
 #ifndef SD_NO_HIGH_SPEED
     // SWITCH_FUNC (CMD6), mode 1, function group 1 (access mode) to 1:
     // High Speed, up to 50 MHz. The 64-byte status says which function the
     // group now has (bits 379:376, the low nibble of byte 16). Then the SPI
-    // runs at the CPU clock (SPI_DIV_HS, 36 MHz, MISO sampled mid-cycle as
-    // the card now changes it after the rising edge; ignored by bitstreams
-    // without it, which stay at 18 MHz). Cards from SD 1.10 on have CMD6.
+    // runs faster (the m9b: SPI_DIV_HS, at its CPU clock, MISO sampled
+    // mid-cycle; the m20 instead CLOCK_HZ / 2, below). Cards from SD 1.10
+    // on have CMD6.
     uint8_t sw[64];
     if (sd_cmd(6u, 0x80FFFFF1u, 0x01u) == 0 && sd_read_data(sw, 64u) && (sw[16] & 0x0Fu) == 1u) {
         info->high_speed = 1;
         deselect();   // 8 clocks: the switch takes effect after the status block
         SPI_CTRL = SPI_CS_SD;
-        // m20: CLOCK_HZ / 2, 27 MHz (the m9b's SPI_DIV_HS would be 54, over
+        // m20: CLOCK_HZ / 2, 30 MHz (the m9b's SPI_DIV_HS would be 60, over
         // the 50 allowed; the bitstream has it off). Sampling as before, at
-        // the end of the cycle: not tried with a card yet.
+        // the end of the cycle.
         SPI_DIV = SD_HS_DIV;
     }
 #endif

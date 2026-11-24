@@ -1,4 +1,4 @@
-// m20: the disk image in the SPI flash (see flashdisk.h). Reads at 27 MHz
+// m20: the disk image in the SPI flash (see flashdisk.h). Reads at 30 MHz
 // with the flash's plain READ (0x03), 32 bits at a time through SPI_STREAM,
 // and releases the flash's pins after each read (they are the FPGA's MSPI
 // configuration pins, see README).
@@ -8,7 +8,7 @@
 
 static void flash_read(uint32_t addr, uint8_t *buf, uint32_t n) {
     uint32_t div = SPI_DIV;   // the SD card's setting, restored after
-    SPI_DIV = 0;              // CLOCK_HZ / 2: 27 MHz
+    SPI_DIV = 0;              // CLOCK_HZ / 2: 30 MHz
     SPI_CTRL = SPI_FLASH_OE | SPI_CS_FLASH;
     spi_xfer(0x03u);
     spi_xfer((addr >> 16) & 0xFFu);

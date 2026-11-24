@@ -484,7 +484,7 @@ static void fpga_info(int uc_ok, uint32_t code) {
 static void spi_flash_test(void) {
     sd_stop();   // the SD card may still be in a multi-block read
     uint32_t sd_div = SPI_DIV;   // (High Speed: restored at the end)
-    SPI_DIV = 0;   // CLOCK_HZ / 2: 27 MHz
+    SPI_DIV = 0;   // CLOCK_HZ / 2: 30 MHz
     SPI_CTRL = SPI_FLASH_OE | SPI_CS_FLASH;
     spi_xfer(0x9Fu);
     uint32_t id = spi_xfer(0) << 16;
@@ -582,7 +582,9 @@ static void sd_test(void) {
     uart_puthex32(info.ocr);
     uart_puts(info.block_addr ? " SDHC/SDXC, " : " SDSC, ");
     uart_putdec(info.sectors / 2048u);
-    uart_puts(info.high_speed ? " MB, High Speed (27 MHz)\n" : " MB, 13.5 MHz\n");
+    uart_puts(info.high_speed ? " MB, High Speed (" : " MB, ");
+    uart_putdec(CLOCK_HZ / (info.high_speed ? 2u : 4u) / 1000000u);   // (sd.c's SPI_DIV)
+    uart_puts(info.high_speed ? " MHz)\n" : " MHz\n");
     int flash = 0;
     if (e) {
         uart_puts("  init failed at step ");

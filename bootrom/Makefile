@@ -20,8 +20,8 @@ bootrom.elf: start.S bootrom.c link.ld ../firmware/m9b_map.h ../firmware/m20_ima
 
 bootrom.bin: bootrom.elf
 	$(OBJCOPY) -O binary $< $@
-	@size=$$(stat -c %s $@); echo "bootrom.bin: $$size of 4096 bytes"; \
-	  test $$size -le 4096 || { echo "too big for the boot ROM" >&2; exit 1; }
+	@size=$$(stat -c %s $@); echo "bootrom.bin: $$size of 3840 bytes (the build information takes the last 256)"; \
+	  test $$size -le 3840 || { echo "too big for the boot ROM" >&2; exit 1; }
 
 # The build information block (gen_build_info.py, ../firmware/m20_build_info.h)
 # and the bitstream's user code: written on every build (the build time).
