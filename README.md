@@ -47,7 +47,7 @@ uses, or was built from:
 
 | Part | Upstream | Version | Here |
 |---|---|---|---|
-| CPU | [SpinalHDL/VexiiRiscv](https://github.com/SpinalHDL/VexiiRiscv) (Charles Papon) | upstream `9f70315` plus our options, from the fork [the-parts-bin/m9b-VexiiRiscv](https://github.com/the-parts-bin/m9b-VexiiRiscv), branch `m20` at `e27c528` | `rtl/VexiiRiscv.v`, generated (`rtl/VexiiRiscv.options`, Notes) |
+| CPU | [SpinalHDL/VexiiRiscv](https://github.com/SpinalHDL/VexiiRiscv) (Charles Papon) | upstream `9f70315` plus our options, from the fork [the-parts-bin/m9b-VexiiRiscv](https://github.com/the-parts-bin/m9b-VexiiRiscv), branch `m20` at `9e67a48` | `rtl/VexiiRiscv.v`, generated (`rtl/VexiiRiscv.options`, Notes) |
 | HDMI encoder | [hdl-util/hdmi](https://github.com/hdl-util/hdmi) (Sameer Puri) | | `rtl/hdmi/` |
 | USB host | [nand2mario/usb_hid_host](https://github.com/nand2mario/usb_hid_host) (based on hi631's work) | `678b013` | `rtl/usb_hid_host*` |
 | FAT filesystem | [FatFs](https://elm-chan.org/fsw/ff/) (ChaN) | R0.16 | `firmware/fatfs/` |
