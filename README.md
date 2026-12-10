@@ -84,7 +84,7 @@ on the Tang Nano 20K.
 | `rtl/top.sdc`, `top.cst` | timing constraints and pins |
 | `bootrom/` | the boot ROM's program (SDRAM check, firmware copy), and `gen_build_info.py`, the build information at its end (Build information) |
 | `build.sh`, `build.tcl`, `m20.gprj` | the build (Building): boot ROM, firmware, synthesis and place and route; `impl/build_id.tcl`, written by the boot ROM's Makefile, sets the user code |
-| `firmware/` | `hello.c` (boot tests, benchmarks, start-up chime), `boot.c` (boot screen and SD program browser), `loader.c` (serial loader), `sd.c`, `flashdisk.c`, `diskio.c` + FatFs, `span_core.h` (the span engine's reference model), `span_emu.c` (the engine emulated, for PC builds), `m20_image.h` + `mkimage.py` (the firmware image in the flash) |
+| `firmware/` | `hello.c` (boot tests, benchmarks, start-up chime), `boot.c` (boot screen and SD program browser), `loader.c` (serial loader), `uart_rx.c` (received bytes; the keyboard and mouse over the serial port), `sd.c`, `flashdisk.c`, `diskio.c` + FatFs, `span_core.h` (the span engine's reference model), `span_emu.c` (the engine emulated, for PC builds), `m20_image.h` + `mkimage.py` (the firmware image in the flash) |
 | `firmware/fonts/` | Pixel Operator regular and bold (CC0 1.0): the boot screen's font |
 | `runtime/` | what the programs link with: `syscalls.c` (picolibc's system calls: console on the UART, files on the SD card or flash disk through FatFs), `trap_entry.S` and `trap.c` (interrupts, misaligned loads/stores emulated, the PC-sampling profiler, trap reports), `string.c` (`memcpy`/`memmove`/`memset` with `cbo.zero`), `shot.c` (screenshots over the UART), `m9b.ld` (the memory map) |
 | `tools/run.py` | host side of the serial loader, and a terminal |
@@ -462,6 +462,33 @@ JTAG, interface 1 the UART on pins 69/70):
 - Two boards and a monitor on one USB hub dropped the hub when HDMI
   started; give each board its own port.
 
+## Keyboard and mouse over the serial port
+
+A keyboard and mouse on the computer work like USB ones in the boot screen
+and the games, over the board's serial port (115200 baud), with the
+protocol of the PC XT system for this board: its `tools/remote/remote.py`
+shows the board's picture from an HDMI capture device and sends the
+window's keys and mouse (`remote.py --size 1280x720` for the m20).
+
+| Bytes | |
+|---|---|
+| `F5 'K'` + 6 | a USB boot keyboard report: modifiers, 0, up to four keys (HID usages) |
+| `F5 'M'` + 3 | a USB boot mouse report: buttons, dx, dy |
+| `F5 F5` | one plain `F5` |
+
+All other bytes are the terminal's, as before (keys, `\x1c` screenshots,
+the loader's and reset strings). A report's own bytes are never doubled.
+The sender repeats the keyboard's report while keys are held: 1.5 s after
+the last one they come up.
+
+`firmware/uart_rx.c` decodes it, for the firmware and for each game that
+links it. The UART has a 16-byte FIFO and no interrupt, so `runtime/trap.c`
+empties it at every audio interrupt (5.3 ms) and vertical blank. The sender
+must keep to 16 bytes in that time (`remote.py` sends motion every 8 ms at
+most). After an overrun everything up to the next report or a pause is
+dropped, so a damaged report isn't taken for typed keys. While a game
+loads, before its sound starts, only 16 bytes are kept.
+
 ## USB host
 
 Two ports served by one copy of nand2mario's `usb_hid_host` (low speed,
@@ -634,6 +661,8 @@ own.
   plain spans and texel-0 skipping, which games' traces may not have).
 - `sim/run_sd.sh`: the SD driver against an SD card model (SPI mode, High
   Speed, streamed reads, recovery), with board-like pin delays.
+- `sim/run_uart_rx.sh`: `firmware/uart_rx.c` on the PC against a model of the
+  UART's FIFO: the protocol, its allowed rate, overruns.
 - `sim/run_usb.sh`: the USB host core, both ports, against two low-speed
   device models (keyboard + mouse, dead devices, unplug/replug).
 - `sim/run_video.sh`: stale (it still names the m9b's HyperRAM files).

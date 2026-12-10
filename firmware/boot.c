@@ -18,6 +18,7 @@
 #include "clock.h"
 #include "fatfs/ff.h"
 #include "loader.h"
+#include "uart_rx.h"
 #include "m9b_map.h"
 
 #define PSRAM_BASE    M9B_PSRAM_BASE
@@ -43,7 +44,6 @@ _Static_assert(FB_OFFSET + FB_STRIDE * FB_H <= 0x7E0000u, "the framebuffer ends 
 #define VIDEO_CTRL    (*(volatile uint32_t*)M9B_CTRL)
 #define CLOCK_CNT     (*(volatile uint32_t*)(M9B_TIMING + 0xCu))   // CLOCK_HZ
 #define UART_DATA     (*(volatile uint32_t*)M9B_UART)
-#define UART_RX_VALID (1u << 8)
 #define UART_STATUS   (*(volatile uint32_t*)(M9B_UART + 0x4u))   // bit 0: TX busy
 #define USB_REG(p, o) (*(volatile uint32_t*)(M9B_USB + 0x20u * (p) + (o)))
 #define MS            CLOCK_PER_MS
@@ -234,13 +234,14 @@ void boot_screen_init(void) {
 }
 
 // -------------------------------------------------------------------------
-// USB: device types on the information screen, and keys
+// USB: device types on the information screen, and keys (a USB keyboard's,
+// or the computer's over the UART: uart_rx.h)
 // -------------------------------------------------------------------------
 enum { K_NONE, K_UP, K_DOWN, K_ENTER, K_BACK, K_PGUP, K_PGDN, K_HOME, K_END };
 
 static uint32_t usb_type[2] = {0xFFu, 0xFFu}, usb_count[2];
-static uint8_t usb_keys[2][4];
-static uint32_t held_key, held_since, held_next;   // key repeat (USB)
+static uint8_t usb_keys[3][4];                     // a USB port's, [2] the computer's
+static uint32_t held_key, held_since, held_next;   // key repeat
 
 static uint32_t hid_to_key(uint32_t code) {
     switch (code) {
@@ -254,6 +255,27 @@ static uint32_t hid_to_key(uint32_t code) {
     case 0x4D: return K_END;
     default: return K_NONE;
     }
+}
+
+// Keyboard p's keys from a report; returns the one newly pressed.
+static uint32_t key_report(uint32_t p, const uint8_t *keys) {
+    uint32_t key = K_NONE;
+    for (uint32_t i = 0; i < 4u; i++) {
+        if (keys[i] < 4u) continue;
+        int was = 0;
+        for (uint32_t j = 0; j < 4u; j++) was |= usb_keys[p][j] == keys[i];
+        uint32_t kk = hid_to_key(keys[i]);
+        if (!was && kk) {
+            key = kk;
+            held_key = kk;
+            held_since = held_next = CLOCK_CNT;
+        }
+    }
+    int still = 0;
+    for (uint32_t i = 0; i < 4u; i++) still |= held_key && hid_to_key(keys[i]) == held_key;
+    if (!still) held_key = K_NONE;
+    for (uint32_t i = 0; i < 4u; i++) usb_keys[p][i] = keys[i];
+    return key;
 }
 
 // Updates the USB rows; returns a key newly pressed (or repeating).
@@ -270,22 +292,13 @@ static uint32_t usb_poll(void) {
         usb_count[p] = count;
         uint32_t k = USB_REG(p, 4);
         uint8_t keys[4] = {(uint8_t)(k >> 8), (uint8_t)(k >> 16), (uint8_t)(k >> 24), (uint8_t)USB_REG(p, 8)};
-        for (uint32_t i = 0; i < 4u; i++) {
-            if (keys[i] < 4u) continue;
-            int was = 0;
-            for (uint32_t j = 0; j < 4u; j++) was |= usb_keys[p][j] == keys[i];
-            uint32_t kk = hid_to_key(keys[i]);
-            if (!was && kk) {
-                key = kk;
-                held_key = kk;
-                held_since = held_next = CLOCK_CNT;
-            }
-        }
-        int still = 0;
-        for (uint32_t i = 0; i < 4u; i++) still |= held_key && hid_to_key(keys[i]) == held_key;
-        if (!still) held_key = K_NONE;
-        for (uint32_t i = 0; i < 4u; i++) usb_keys[p][i] = keys[i];
+        uint32_t kk = key_report(p, keys);
+        if (kk) key = kk;
     }
+    uart_report_t r;
+    uart_rx_poll();
+    while (!key && uart_rx_report(&r))
+        if (r.kbd) key = key_report(2, r.keys);
     // Repeat a held arrow: after 400 ms, every 60 ms.
     if (!key && held_key && CLOCK_CNT - held_since > 400u * MS && CLOCK_CNT - held_next > 60u * MS) {
         held_next = CLOCK_CNT;
@@ -316,8 +329,9 @@ static void screenshot(void) {
 static uint32_t uart_poll(void) {
     static uint32_t esc;   // 0, 1 after ESC, 2 after ESC [, 3 after ESC [ digit
     static uint32_t digit;
-    uint32_t d = UART_DATA;
-    if (!(d & UART_RX_VALID)) return K_NONE;
+    uart_rx_poll();
+    int d = uart_rx_char();
+    if (d < 0) return K_NONE;
     char c = (char)d;
     if (c == 0x1C) { screenshot(); return K_NONE; }
     if (loader_feed(c)) loader_run();   // returns only if the load failed

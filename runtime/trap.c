@@ -195,6 +195,10 @@ void trap_handler(uint32_t *regs) {
     if (cause & 0x80000000u) {                      // interrupt: vblank, audio halves
         uint32_t pending = IRQ_PENDING;
         IRQ_PENDING = pending;
+        // The UART's 16 received bytes at most, before the mixing (only in
+        // the programs that link firmware/uart_rx.c)
+        extern void uart_rx_irq(void) __attribute__((weak));
+        if (uart_rx_irq) uart_rx_irq();
         extern void sound_irq(uint32_t pending);   // sound_m9b.c
         sound_irq(pending);
 #if defined(M9B_PROFILE) && defined(PROF_ON_AUDIO)

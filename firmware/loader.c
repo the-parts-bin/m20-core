@@ -3,6 +3,7 @@
 #include "loader.h"
 #include "clock.h"
 #include "sd.h"
+#include "uart_rx.h"
 #include "m9b_map.h"
 
 #define UART_DATA     (*(volatile uint32_t*)M9B_UART)
@@ -120,7 +121,9 @@ static int get_frame(uint8_t *base, uint32_t size, uint8_t *hdr, uint32_t *len_o
 void loader_run(void) {
     // The byte after the magic string: the bit period for the transfer, in
     // CPU clock cycles. Answer at 115200, then switch once "READY" is out.
-    int div = get_timeout(1000);
+    // It may have been received with the string already (uart_rx.c).
+    int div;
+    for (uint32_t t0 = CLOCK_CNT; (div = uart_rx_char()) < 0 && CLOCK_CNT - t0 < 1000u * MS;) uart_rx_poll();
     if (div < 8) {
         puts_("\r\nloader: bad rate\r\n");
         return;

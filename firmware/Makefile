@@ -17,9 +17,9 @@ LDFLAGS := -T link.ld -Wl,--gc-sections -Wl,-Map=firmware.map
 
 all: firmware.img
 
-SRCS := crt0.S hello.c boot.c sd.c diskio.c flashdisk.c loader.c libc.c fatfs/ff.c fatfs/ffunicode.c
+SRCS := crt0.S hello.c boot.c sd.c diskio.c flashdisk.c loader.c uart_rx.c libc.c fatfs/ff.c fatfs/ffunicode.c
 
-firmware.elf: $(SRCS) assets.h boot.h sd.h loader.h flashdisk.h m20_image.h fatfs/ff.h fatfs/ffconf.h fatfs/diskio.h link.ld
+firmware.elf: $(SRCS) assets.h boot.h sd.h loader.h uart_rx.h clock.h flashdisk.h m20_image.h fatfs/ff.h fatfs/ffconf.h fatfs/diskio.h link.ld
 	$(CC) $(CFLAGS) $(LDFLAGS) $(SRCS) -lgcc -o $@
 
 firmware.bin: firmware.elf
