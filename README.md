@@ -387,6 +387,9 @@ creating missing directories, reads it back and sends its checksum.
   (the files sdput writes get the PC file's time); a file of the same size
   with another time is checksummed on the board and only sent if it
   differs. Nothing on the card is deleted.
+- On a card shared with the PC XT system (a DOS partition and the m20's
+  exFAT one) only the m20's is used: each run prints its sectors, and a
+  FAT12/16 volume is refused.
 - `sdput.py put LOCAL REMOTE [...]`, `ls [DIR]`, `rm REMOTE [...]`,
   `rawtest` (a write test on the card's last sector, restored after).
 - `sdput.py get REMOTE LOCAL [--offset N] [--length N]` copies a file to

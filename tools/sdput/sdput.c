@@ -51,6 +51,10 @@
 //     0xFFFA READ   offset (4), length (4), path -> 'K', the length bytes
 //                   raw, then their checksum (8 hex digits) and '\n'; or
 //                   'E' and a line
+//     0xFFFB VOLUME -> 'K', "TYPE FIRST LAST\n": the volume in use (FatFs's
+//                   FS_*, its sectors on the card); or 'E' and a line
+// FAT12 and FAT16 volumes are refused: a card shared with the PC XT has its
+// DOS partition too, which FatFs would turn to if the m20's didn't mount.
 #include <stdint.h>
 #include <string.h>
 
@@ -192,6 +196,7 @@ static FRESULT make_dirs(char *path) {
 static uint8_t sec_orig[512] __attribute__((aligned(4))), sec_test[512] __attribute__((aligned(4))),
                sec_back[512] __attribute__((aligned(4)));
 static uint32_t card_sectors;
+static int dos_volume;   // mounted a FAT12/16 volume: let go again, every access fails
 
 static void raw_test(void) {
     uint32_t lba = card_sectors - 1u;
@@ -340,6 +345,11 @@ int main(void) {
     int e = sd_init(&info);
     card_sectors = e ? 0 : info.sectors;
     FRESULT r = f_mount(&fs, "", 1);
+    if (r == FR_OK && (fs.fs_type == FS_FAT12 || fs.fs_type == FS_FAT16)) {
+        dos_volume = 1;
+        f_mount(0, "", 0);
+    }
+    FRESULT mounted = r;
     puts_("\nsdput: card "); puts_(e ? "init failed" : "ok"); puts_(", "); dec(card_sectors / 2048u);
     puts_(" MB, mount "); dec((uint32_t)r); puts_("\nsdput ready\n");
 
@@ -403,6 +413,11 @@ int main(void) {
             read_range((uint32_t)f[0] | (uint32_t)f[1] << 8 | (uint32_t)f[2] << 16 | (uint32_t)f[3] << 24,
                        (uint32_t)f[4] | (uint32_t)f[5] << 8 | (uint32_t)f[6] << 16 | (uint32_t)f[7] << 24,
                        (char *)f + 8);
+        } else if (b == 0xFFFB) {                           // VOLUME
+            if (dos_volume) { raw_puts("Eonly a DOS partition (FAT12/16) mounts, not the m20's\n"); continue; }
+            if (mounted != FR_OK) { fail("mount", mounted); continue; }
+            put('K'); dec(fs.fs_type); put(' '); dec((uint32_t)fs.volbase); put(' ');
+            dec((uint32_t)fs.database + (uint32_t)fs.csize * (fs.n_fatent - 2u) - 1u); put('\n');
         } else if (b < 0xFFF0) {                            // file data: in its window slot
             uint32_t i = (uint32_t)b - next_block;
             window_len[i] = (uint16_t)len;

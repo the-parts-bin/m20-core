@@ -27,6 +27,8 @@ sync compares each file's size and time with the card's (sdput stamps the
 files it writes with the PC file's time, as rsync does); a file of the same
 size with another time (one written before sdput set times) is checksummed
 on the board, and only sent if it differs. Nothing on the card is deleted.
+On a card shared with the PC XT system only the m20's partition is used: the
+one in use is printed, and a FAT12/16 (DOS) one is refused.
 Files the games rewrite with their settings are only sent when missing:
 U7/exult.cfg, and any --keep PATH.
 """
@@ -45,7 +47,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import run  # noqa: E402  (the loader's helpers: rate switching, reading)
 
-OPEN, CLOSE, RAWTEST, LIST, COMMIT, SUM, TIME, QUIT, DELETE, ALLOC, READ = range(0xFFF0, 0xFFFB)
+OPEN, CLOSE, RAWTEST, LIST, COMMIT, SUM, TIME, QUIT, DELETE, ALLOC, READ, VOLUME = range(0xFFF0, 0xFFFC)
 DUMP_BYTES = (2 + 0x800000 // 512) * 512   # runtime/trap.c: header, 8 MB of SDRAM, end mark
 BLOCK = 2048
 WINDOW = 64            # blocks per window (sdput.c)
@@ -365,6 +367,13 @@ def main():
     time.sleep(0.03)
 
     try:
+        if a.cmd != "rawtest":
+            c, rest = command(fd, VOLUME, b"")
+            line = reply_line(fd, rest, 2)
+            if c != "K":
+                sys.exit(f"the card's volume: {line}")
+            kind, first, last = (int(v) for v in line.split())
+            print(f"  volume: {({3: 'FAT32', 4: 'exFAT'}).get(kind, kind)}, sectors {first}-{last}", file=sys.stderr)
         if a.cmd == "rawtest":
             c, rest = command(fd, RAWTEST, b"")
             print(c, reply_line(fd, rest, 5))
